@@ -1,0 +1,94 @@
+[
+{"fan":"Matematika","daraja":1,"mavzu":"Ko'paytirish nima?","matn":"Ko'paytirish - bir xil sonlarni tez qo'shish usuli.\n\nMisol: 4 ta likopchada 3 tadan olma bor.\n3 + 3 + 3 + 3 = 12\nQisqasi: 3 × 4 = 12\n\nEslab qoling:\n• Sonlar o'rnini almashtirsa, natija o'zgarmaydi: 3 × 4 = 4 × 3\n• Har qanday sonni 1 ga ko'paytirsa, o'zi chiqadi\n• Har qanday sonni 0 ga ko'paytirsa, 0 chiqadi","savollar":[
+["5 + 5 + 5 ni qanday qisqa yozamiz?",["5 × 3","5 × 5","5 + 3"],"5 soni 3 marta qo'shilgan."],
+["6 × 7 = ?",["42","36","48"],"6 tadan 7 marta: 42."],
+["9 × 0 = ?",["0","9","90"],"0 ga ko'paytirilsa, natija 0."],
+["8 × 1 = ?",["8","1","9"],"1 ga ko'paytirilsa, son o'zgarmaydi."],
+["Har qutida 6 ta qalam bor. 4 ta qutida nechta qalam bor?",["24","10","20"],"6 × 4 = 24."]]},
+{"fan":"Matematika","daraja":1,"mavzu":"Perimetr","matn":"Perimetr - shaklning barcha tomonlari uzunligi yig'indisi.\n\nTo'g'ri to'rtburchak: P = (a + b) × 2\nKvadrat: P = a × 4\n\nMisol: bo'yi 5 sm, eni 3 sm.\nP = (5 + 3) × 2 = 16 sm\n\nHayotda: bog' atrofiga devor olish uchun perimetrni hisoblaymiz.","savollar":[
+["Tomoni 6 sm bo'lgan kvadrat perimetri qancha?",["24 sm","12 sm","36 sm"],"6 × 4 = 24."],
+["Tomonlari 7 sm va 2 sm bo'lgan to'g'ri to'rtburchak perimetri?",["18 sm","14 sm","9 sm"],"(7 + 2) × 2 = 18."],
+["Uchburchak tomonlari 3, 4 va 5 sm. Perimetri?",["12 sm","60 sm","7 sm"],"3 + 4 + 5 = 12."],
+["Kvadrat perimetri 20 sm. Bitta tomoni qancha?",["5 sm","4 sm","10 sm"],"20 : 4 = 5."],
+["Perimetr nima?",["Tomonlar uzunligi yig'indisi","Shakl ichidagi joy","Eng uzun tomon"],"Shakl ichidagi joy yuza deyiladi."]]},
+{"fan":"Matematika","daraja":2,"mavzu":"Foizlar","matn":"1 foiz (1%) - sonning yuzdan bir qismi.\n\nSonning foizini topish: sonni 100 ga bo'lib, foizga ko'paytiramiz.\nMisol: 200 000 so'mning 15 foizi:\n200 000 : 100 × 15 = 30 000 so'm\n\nTez hisoblash:\n• 50% - yarmi\n• 25% - choragi\n• 10% - o'ndan biri\n\nChegirma: 80 000 so'mlik sumka 25% arzonlasa, 20 000 so'm kamayadi, narxi 60 000 so'm bo'ladi.","savollar":[
+["300 ning 10 foizi nechaga teng?",["30","3","10"],"300 : 10 = 30."],
+["80 ning 25 foizi nechaga teng?",["20","25","40"],"25% - chorak: 80 : 4 = 20."],
+["50 000 so'mlik kitob 20% arzonlashdi. Yangi narxi?",["40 000 so'm","30 000 so'm","48 000 so'm"],"Chegirma 10 000 so'm."],
+["Sinfda 40 o'quvchi bor, 60 foizi qiz bola. Qizlar nechta?",["24","16","20"],"40 : 100 × 60 = 24."],
+["Sonning 20 foizi 14 ga teng. Shu sonni toping.",["70","28","280"],"14 : 20 × 100 = 70."]]},
+{"fan":"Matematika","daraja":2,"mavzu":"Kvadrat tenglama","matn":"Ko'rinishi: ax² + bx + c = 0, bunda a ≠ 0.\n\n1) Diskriminant: D = b² − 4ac\n2) Ildizlar: x = (−b ± √D) : (2a)\n\n• D > 0: ikkita ildiz\n• D = 0: bitta ildiz (ikkita teng ildiz)\n• D < 0: haqiqiy ildiz yo'q\n\nMisol: x² − 5x + 6 = 0\nD = 25 − 24 = 1\nx = (5 ± 1) : 2, ya'ni 3 va 2\n\nViyet teoremasi (a = 1 bo'lsa): ildizlar yig'indisi −b, ko'paytmasi c.","savollar":[
+["x² − 4x + 3 = 0 tenglama diskriminanti?",["4","28","16"],"16 − 4 × 1 × 3 = 4."],
+["x² − 7x + 12 = 0 ildizlari?",["3 va 4","2 va 6","−3 va −4"],"Yig'indisi 7, ko'paytmasi 12."],
+["D < 0 bo'lsa, nechta haqiqiy ildiz bor?",["Birorta ham yo'q","Bitta","Ikkita"],"Manfiy sondan haqiqiy kvadrat ildiz chiqmaydi."],
+["x² + 6x + 9 = 0 ildizi?",["−3","3","−9"],"Bu (x + 3)² = 0."],
+["x² − 9x + 20 = 0 ildizlari yig'indisi?",["9","20","−9"],"Viyet teoremasi: yig'indi −b = 9."]]},
+{"fan":"Matematika","daraja":3,"mavzu":"Hosila asoslari","matn":"Hosila funksiyaning o'zgarish tezligini bildiradi. Geometrik ma'nosi - grafikka o'tkazilgan urinmaning burchak koeffitsiyenti.\n\nAsosiy qoidalar:\n• (C)' = 0\n• (xⁿ)' = n·xⁿ⁻¹\n• (sin x)' = cos x\n• (cos x)' = −sin x\n• (eˣ)' = eˣ\n• (ln x)' = 1/x\n• (u·v)' = u'v + uv'\n\nMisol: f(x) = 3x² + 5x − 1\nf'(x) = 6x + 5, f'(2) = 17","savollar":[
+["(x³)' = ?",["3x²","x²","3x"],"Daraja oldinga chiqadi va bittaga kamayadi."],
+["f(x) = 4x² − 3x + 7 bo'lsa, f'(1) = ?",["5","8","12"],"f'(x) = 8x − 3, f'(1) = 5."],
+["(cos x)' = ?",["−sin x","sin x","−cos x"],"Kosinus hosilasida minus ishora paydo bo'ladi."],
+["(x·eˣ)' = ?",["eˣ + x·eˣ","eˣ","x·eˣ"],"Ko'paytma qoidasi: 1·eˣ + x·eˣ."],
+["y = x² ga x = 3 nuqtada o'tkazilgan urinmaning burchak koeffitsiyenti?",["6","9","3"],"y' = 2x, 2 × 3 = 6."]]},
+
+{"fan":"Ingliz tili","daraja":1,"mavzu":"am, is, are","matn":"Ingliz tilida \"men o'quvchiman\" deyish uchun am, is yoki are kerak.\n\n• I am - I am a pupil. (Men o'quvchiman.)\n• He / She / It is - She is happy. (U xursand.)\n• You / We / They are - They are friends. (Ular do'st.)\n\nInkor: not qo'shamiz.\nHe is not sad. (U xafa emas.)\n\nSavol: am, is, are oldinga chiqadi.\nAre you ready? (Tayyormisan?)","savollar":[
+["I ___ a pupil.",["am","is","are"],"I bilan doim am keladi."],
+["She ___ my sister.",["is","am","are"],"He, she, it bilan is keladi."],
+["We ___ friends.",["are","is","am"],"We, you, they bilan are keladi."],
+["\"U xafa emas\" qanday bo'ladi?",["He is not sad.","He not sad.","He are not sad."],"Is dan keyin not qo'yiladi."],
+["Qaysi savol to'g'ri tuzilgan?",["Are you ready?","You ready are?","Is you ready?"],"Savolda are oldinga chiqadi."]]},
+{"fan":"Ingliz tili","daraja":1,"mavzu":"Birlik va ko'plik","matn":"Bitta narsa: a book. Ko'p narsa: books.\n\nQoidalar:\n• Odatda -s: pen - pens\n• s, x, ch, sh dan keyin -es: box - boxes\n• Undosh + y: y o'rniga -ies: baby - babies\n\nBu so'zlarni yodlang:\n• man - men (erkaklar)\n• child - children (bolalar)\n• foot - feet (oyoqlar)\n• mouse - mice (sichqonlar)","savollar":[
+["\"pen\" so'zining ko'pligi?",["pens","penes","penies"],"Odatda -s qo'shiladi."],
+["\"box\" so'zining ko'pligi?",["boxes","boxs","boxies"],"x dan keyin -es keladi."],
+["\"baby\" so'zining ko'pligi?",["babies","babys","babyes"],"Undoshdan keyingi y o'rniga -ies."],
+["\"child\" so'zining ko'pligi?",["children","childs","childes"],"Bu so'zni yodlab olish kerak."],
+["\"Uchta sichqon\" qanday bo'ladi?",["three mice","three mouses","three mouse"],"mouse - mice."]]},
+{"fan":"Ingliz tili","daraja":2,"mavzu":"Present Simple","matn":"Doim yoki odatda takrorlanadigan ishlar uchun ishlatiladi.\n\nDarak: I work. / He works. (he, she, it bilan -s)\nInkor: I don't work. / He doesn't work.\nSavol: Do you work? / Does he work?\n\nMuhim: does yoki doesn't bo'lsa, fe'lga -s qo'shilmaydi.\nXato: He doesn't works.\nTo'g'ri: He doesn't work.\n\nBelgi so'zlar: always, usually, often, every day.","savollar":[
+["She ___ tea every morning.",["drinks","drink","drinking"],"She bilan fe'lga -s qo'shiladi."],
+["They ___ like coffee.",["don't","doesn't","isn't"],"They bilan don't keladi."],
+["___ he play football?",["Does","Do","Is"],"He bilan savolda does keladi."],
+["Qaysi gap to'g'ri?",["He doesn't work here.","He doesn't works here.","He don't work here."],"Doesn't dan keyin fe'l -s siz bo'ladi."],
+["My brother ___ to school by bus.",["goes","go","gos"],"go - goes."]]},
+{"fan":"Ingliz tili","daraja":2,"mavzu":"Past Simple","matn":"O'tmishda tugagan ish uchun ishlatiladi.\n\nTo'g'ri fe'llar: -ed qo'shiladi: play - played\nNoto'g'ri fe'llar yodlanadi:\n• go - went\n• see - saw\n• buy - bought\n• write - wrote\n\nInkor: I didn't go.\nSavol: Did you go?\nDid dan keyin fe'lning birinchi shakli keladi.\n\nBelgi so'zlar: yesterday, last week, two days ago.","savollar":[
+["I ___ my friend yesterday.",["saw","see","seen"],"see fe'lining o'tgan zamoni saw."],
+["We ___ football last week.",["played","play","plays"],"To'g'ri fe'lga -ed qo'shiladi."],
+["She didn't ___ to school.",["go","went","goes"],"Didn't dan keyin birinchi shakl keladi."],
+["___ you buy bread?",["Did","Were","Was"],"Past Simple savolida Did keladi."],
+["\"buy\" fe'lining o'tgan zamon shakli?",["bought","buyed","brought"],"brought esa bring fe'lidan."]]},
+{"fan":"Ingliz tili","daraja":3,"mavzu":"First va Second Conditional","matn":"First Conditional - kelajakdagi real shart:\nIf + Present Simple, will + fe'l\nIf it rains, we will stay at home.\n\nSecond Conditional - hozirgi yoki kelajakdagi xayoliy shart:\nIf + Past Simple, would + fe'l\nIf I had a car, I would drive to work.\n\nEslatma:\n• if qismida odatda will yoki would ishlatilmaydi\n• Second Conditional'da rasmiy uslubda barcha shaxslar bilan were keladi: If I were you, ...\n• unless = if not","savollar":[
+["If it ___ tomorrow, we will stay at home.",["rains","will rain","rained"],"Real shart: if qismida Present Simple."],
+["If I had more time, I ___ another language.",["would learn","will learn","learned"],"Xayoliy shart: would + fe'l."],
+["If I ___ you, I would apologise.",["were","am","will be"],"Barqaror ibora: If I were you."],
+["You won't pass ___ you study.",["unless","if","when"],"unless = agar ... bo'lmasa."],
+["Qaysi gap Second Conditional?",["If she knew, she would tell us.","If she knows, she will tell us.","When she knows, she tells us."],"Past Simple + would."]]},
+
+{"fan":"Tarix","daraja":1,"mavzu":"Vatanimiz ramzlari","matn":"O'zbekiston Respublikasining mustaqilligi 1991-yil 31-avgustda e'lon qilingan. Bayram 1-sentabrda nishonlanadi.\n\nDavlat ramzlari:\n• Bayroq - 1991-yil 18-noyabrda qabul qilingan\n• Gerb - 1992-yil 2-iyulda qabul qilingan\n• Madhiya - 1992-yil 10-dekabrda qabul qilingan\n\nBayroqda moviy, oq va yashil ranglar, qizil chiziqlar, yarim oy va 12 ta yulduz bor.\n\nKonstitutsiya 1992-yil 8-dekabrda qabul qilingan.","savollar":[
+["Mustaqillik bayrami qachon nishonlanadi?",["1-sentabr","8-dekabr","21-mart"],"8-dekabr - Konstitutsiya kuni, 21-mart - Navro'z."],
+["Bayrog'imizda nechta yulduz bor?",["12","10","7"],"Yarim oy yonida 12 ta yulduz bor."],
+["Qaysi biri davlat ramzi?",["Gerb","Pul","Pochta markasi"],"Davlat ramzlari: bayroq, gerb, madhiya."],
+["Konstitutsiya qachon qabul qilingan?",["1992-yil 8-dekabr","1991-yil 1-sentabr","1992-yil 2-iyul"],"Shu kun Konstitutsiya kuni."],
+["Bayroqda qaysi rang yo'q?",["Sariq","Moviy","Yashil"],"Bayroqda moviy, oq, yashil va qizil ranglar bor."]]},
+{"fan":"Tarix","daraja":1,"mavzu":"Buyuk allomalar","matn":"Yurtimizdan dunyoga mashhur olimlar chiqqan:\n\n• Al-Xorazmiy - matematik. \"Algebra\" so'zi uning kitobi nomidan, \"algoritm\" so'zi uning ismidan kelib chiqqan.\n• Ibn Sino - buyuk tabib. \"Tib qonunlari\" kitobini yozgan.\n• Beruniy - yer, yulduzlar va xalqlarni o'rgangan olim.\n• Mirzo Ulug'bek - hukmdor va astronom. Samarqandda rasadxona qurdirgan.\n• Alisher Navoiy - buyuk shoir. \"Xamsa\" asarini yozgan.","savollar":[
+["\"Tib qonunlari\" kitobini kim yozgan?",["Ibn Sino","Beruniy","Navoiy"],"Ibn Sino buyuk tabib bo'lgan."],
+["Samarqandda rasadxonani kim qurdirgan?",["Mirzo Ulug'bek","Al-Xorazmiy","Ibn Sino"],"U yulduzlarni o'rgangan."],
+["\"Algoritm\" so'zi kimning ismidan kelib chiqqan?",["Al-Xorazmiy","Alisher Navoiy","Mirzo Ulug'bek"],"Ismining lotincha shaklidan."],
+["\"Xamsa\" asari muallifi?",["Alisher Navoiy","Beruniy","Ibn Sino"],"Navoiy buyuk shoir bo'lgan."],
+["Rasadxonada nima kuzatiladi?",["Yulduzlar","Baliqlar","Kitoblar"],"Rasadxona - osmon jismlarini kuzatish joyi."]]},
+{"fan":"Tarix","daraja":2,"mavzu":"Amir Temur","matn":"Amir Temur 1336-yil 9-aprelda Kesh (hozirgi Shahrisabz) yaqinidagi Xo'ja Ilg'or qishlog'ida tug'ilgan.\n\nAsosiy sanalar:\n• 1370-yil - Movarounnahrda hokimiyatni egalladi, Samarqand poytaxt bo'ldi\n• 1395-yil - Terek daryosi bo'yida To'xtamishni yengdi\n• 1402-yil - Anqara jangida Boyazid I ni yengdi\n• 1405-yil - Xitoyga yurish paytida O'trorda vafot etdi\n\nUning davrida Samarqandda Bibixonim masjidi, Shahrisabzda Oqsaroy qurilgan. U Samarqanddagi Go'ri Amir maqbarasiga dafn etilgan.","savollar":[
+["Amir Temur qachon tug'ilgan?",["1336-yil","1370-yil","1405-yil"],"1336-yil 9-aprel."],
+["Amir Temur davlatining poytaxti?",["Samarqand","Buxoro","Hirot"],"1370-yildan Samarqand poytaxt bo'lgan."],
+["Anqara jangida Temur kimni yenggan?",["Boyazid I","To'xtamish","Chingizxon"],"Jang 1402-yilda bo'lgan."],
+["Oqsaroy qaysi shaharda qurilgan?",["Shahrisabz","Toshkent","Xiva"],"Shahrisabz - Temurning ona yurti."],
+["Amir Temur qayerda vafot etgan?",["O'tror","Anqara","Samarqand"],"1405-yilda, Xitoyga yurish paytida."]]},
+{"fan":"Tarix","daraja":2,"mavzu":"Buyuk ipak yo'li","matn":"Buyuk ipak yo'li - Xitoyni Markaziy Osiyo orqali O'rta yer dengizi mamlakatlari bilan bog'lagan savdo yo'llari tarmog'i.\n\n• Miloddan avvalgi II asrda Xitoy elchisi Chjan Syan Markaziy Osiyoga kelgan. Yo'lning ochilishi shu davr bilan bog'lanadi.\n• \"Ipak yo'li\" nomini XIX asrda nemis olimi Ferdinand fon Rixtgofen ommalashtirgan.\n• Samarqand va Buxoro muhim savdo markazlari bo'lgan.\n• Yo'l orqali ipak, qog'oz, ziravorlar bilan birga bilim, din va san'at ham tarqalgan.\n• Dengiz yo'llari rivojlangach, uning ahamiyati pasaygan.","savollar":[
+["Buyuk ipak yo'li qaysi davlatdan boshlangan?",["Xitoy","Misr","Hindiston"],"Ipak Xitoydan olib kelingan."],
+["Chjan Syan kim bo'lgan?",["Xitoy elchisi","Rim imperatori","Buxoro amiri"],"U mil. avv. II asrda Markaziy Osiyoga kelgan."],
+["\"Ipak yo'li\" nomini kim ommalashtirgan?",["Rixtgofen","Marko Polo","Chjan Syan"],"XIX asrdagi nemis olimi."],
+["Ipak yo'lidagi muhim shahar qaysi?",["Samarqand","London","Moskva"],"Samarqand yirik savdo markazi bo'lgan."],
+["Ipak yo'lining ahamiyati nega pasaygan?",["Dengiz yo'llari rivojlangan","Ipak yo'qolib ketgan","Savdo taqiqlangan"],"Dengiz orqali yuk tashish qulayroq bo'lgan."]]},
+{"fan":"Tarix","daraja":3,"mavzu":"Jadidchilik harakati","matn":"Jadidchilik - XIX asr oxiri va XX asr boshida ta'lim va jamiyatni isloh qilishga intilgan ma'rifatparvarlik harakati. \"Jadid\" arabcha \"yangi\" degani.\n\nIsmoil Gasprinskiy yangi usul maktabiga asos solgan va 1883-yildan \"Tarjimon\" gazetasini chiqargan.\n\nTurkistondagi namoyandalar:\n• Mahmudxo'ja Behbudiy (1875-1919) - Samarqand jadidlari yetakchisi, \"Padarkush\" dramasi muallifi\n• Munavvarqori Abdurashidxonov - Toshkent jadidlari yetakchisi\n• Abdulla Avloniy - \"Turkiy guliston yoxud axloq\" muallifi\n• Abdurauf Fitrat - Buxoro jadidlaridan\n\nJadidlar maktab, matbuot va teatrni asosiy vosita deb bilgan. Ularning ko'pchiligi keyinchalik qatag'on qilingan.","savollar":[
+["\"Jadid\" so'zi nimani anglatadi?",["Yangi","Eski","Kuchli"],"Arabcha so'z."],
+["\"Padarkush\" dramasi muallifi?",["Behbudiy","Avloniy","Fitrat"],"Mahmudxo'ja Behbudiy."],
+["\"Tarjimon\" gazetasini kim chiqargan?",["Gasprinskiy","Munavvarqori","Behbudiy"],"1883-yildan nashr etilgan."],
+["\"Turkiy guliston yoxud axloq\" muallifi?",["Avloniy","Fitrat","Gasprinskiy"],"Abdulla Avloniy."],
+["Toshkent jadidlari yetakchisi kim edi?",["Munavvarqori Abdurashidxonov","Abdurauf Fitrat","Mahmudxo'ja Behbudiy"],"Fitrat - Buxoro, Behbudiy - Samarqand vakili."]]}
+]
