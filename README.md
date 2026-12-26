@@ -31,3 +31,13 @@ Endi `/admin` buyrug'i faqat sizda ishlaydi.
 2. Variables: `BOT_TOKEN`, `ADMIN_ID`, `DB_PATH=/data/togarak.db`.
 3. Servisga Volume ulang, Mount path: `/data`. Usiz har yangilanishda ballar o'chadi.
 4. Bot bir vaqtda faqat bitta joyda ishlasin: Railway'da yoki kompyuterda.
+
+## Yangilash
+
+Yangi fayllarni GitHub'ga eskilarining ustiga yuklang. Railway o'zi yangilaydi.
+Foydalanuvchilar va ballar saqlanadi, yangi darslar bir marta qo'shiladi.
+
+## AI ustoz (ixtiyoriy, pullik)
+
+`ANTHROPIC_API_KEY` o'zgaruvchisini qo'shsangiz, menyuda "AI ustoz" tugmasi chiqadi.
+Limitlar: `AI_KUNLIK_LIMIT` (bir kishiga, 10), `AI_UMUMIY_LIMIT` (hammaga, 200).
