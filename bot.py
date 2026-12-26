@@ -40,6 +40,9 @@ EXPLAIN_PRICE = int(os.getenv("TUSHUN_NARX", "500").strip() or 500)   # «Tushun
 ORDER_PRICE = int(os.getenv("MAVZU_NARX", "2000").strip() or 2000)    # mavzu buyurtma narxi
 STREAK_DAYS = int(os.getenv("STREAK_KUN", "7").strip() or 7)          # shuncha kun ketma-ket = bonus dars
 CERT_MIN = 5                                                          # sertifikat uchun fanda kamida shuncha dars
+REF_BONUS = int(os.getenv("TAKLIF_BONUS", "1000").strip() or 1000)    # do'st taklif qilgani uchun (har ikkalasiga)
+TUTOR_FREE = int(os.getenv("USTOZ_BEPUL", "3").strip() or 3)       # kuniga bepul savollar
+TUTOR_PRICE = int(os.getenv("USTOZ_NARX", "300").strip() or 300)   # keyingi savollar narxi
 BUSY = set()
 
 TZ = timezone(timedelta(hours=5))  # O'zbekiston vaqti
@@ -82,6 +85,12 @@ def init_db():
         streak INT DEFAULT 0, last_day TEXT);
     CREATE TABLE IF NOT EXISTS wrong(user_id INT, question_id INT, ts INT,
         UNIQUE(user_id, question_id));
+    CREATE TABLE IF NOT EXISTS refs(user_id INTEGER PRIMARY KEY, ref INT, paid INT DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS promos(code TEXT PRIMARY KEY, amount INT, max_uses INT, used INT DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS promo_used(user_id INT, code TEXT, UNIQUE(user_id, code));
+    CREATE TABLE IF NOT EXISTS classes(id INTEGER PRIMARY KEY, code TEXT UNIQUE, name TEXT, owner INT);
+    CREATE TABLE IF NOT EXISTS class_members(user_id INTEGER PRIMARY KEY, class_id INT);
+    CREATE TABLE IF NOT EXISTS tutor_use(user_id INT, day TEXT, n INT DEFAULT 0, UNIQUE(user_id, day));
     CREATE TABLE IF NOT EXISTS explain(lesson_id INTEGER PRIMARY KEY, body TEXT);
     CREATE TABLE IF NOT EXISTS points(user_id INT, question_id INT, pts INT,
         ts INT, wk INT, UNIQUE(user_id, question_id, wk));
@@ -152,9 +161,11 @@ def ikb(*lines):
 
 
 MENU = ReplyKeyboardMarkup(resize_keyboard=True, keyboard=[
-    [KeyboardButton(text="📚 Fanlar"), KeyboardButton(text="✍️ Mavzu buyurtma")],
+    [KeyboardButton(text="📚 Fanlar"), KeyboardButton(text="🧑‍🏫 Ustoz")],
+    [KeyboardButton(text="✍️ Mavzu buyurtma"), KeyboardButton(text="🔁 Xatolarim")],
     [KeyboardButton(text="🏆 Reyting"), KeyboardButton(text="👤 Profil")],
-    [KeyboardButton(text="🔁 Xatolarim"), KeyboardButton(text="💳 Balans")]])
+    [KeyboardButton(text="💳 Balans")]])
+MENU_TEXTS = {b.text for row in MENU.keyboard for b in row} | {"⚙️ Admin"}
 
 
 ADMIN_MENU = ReplyKeyboardMarkup(resize_keyboard=True, keyboard=MENU.keyboard + [[KeyboardButton(text="⚙️ Admin")]])
@@ -185,10 +196,18 @@ class Quiz(StatesGroup):
 @router.message(CommandStart())
 async def start(m: Message, command: CommandObject, state: FSMContext):
     await state.clear()
+    is_new = not one("SELECT 1 FROM users WHERE id=?", m.from_user.id)
     user = save_user(m.from_user)
-    if command.args and command.args.startswith("d_"):
-        await join_duel(m, command.args[2:], state)
+    arg = command.args or ""
+    if arg.startswith("d_"):
+        await join_duel(m, arg[2:], state)
         return
+    if arg.startswith("r_") and is_new and arg[2:].isdigit():
+        ref = int(arg[2:])
+        if ref != m.from_user.id and one("SELECT 1 FROM users WHERE id=?", ref):
+            run("INSERT OR IGNORE INTO refs(user_id, ref) VALUES(?,?)", m.from_user.id, ref)
+    if arg.startswith("s_"):
+        await join_class(m, arg[2:])
     await m.answer(f"Salom, {escape(m.from_user.first_name)}! 👋\n"
                    "Bu yerda qisqa darslar o'qiysiz, test yechasiz va ball yig'asiz.",
                    reply_markup=menu(m.from_user.id))
@@ -425,6 +444,7 @@ async def answer(c: CallbackQuery, state: FSMContext):
     if d["lesson"] and d["score"] * 2 >= total:
         new_done = bool(run("INSERT OR IGNORE INTO done VALUES(?,?)", c.from_user.id, d["lesson"]).rowcount)
     streak, bonus = touch_streak(c.from_user.id)
+    await pay_referral(c)
     mood = ("🏅 A'lo!" if d["score"] == total else
             "👍 Yaxshi!" if d["score"] * 2 >= total else "📖 Darsni yana bir o'qib chiqing.")
     extra = f"\n🔥 Ketma-ket: <b>{streak}</b> kun"
@@ -641,7 +661,7 @@ async def order_subject(c: CallbackQuery, state: FSMContext):
     await c.message.answer("Mavzuni yozing (masalan: <i>Kasrlarni qo'shish</i>). Bekor qilish: «📚 Fanlar».")
 
 
-@router.message(Order.topic, F.text, ~F.text.startswith("/"))
+@router.message(Order.topic, F.text, ~F.text.startswith("/"), ~F.text.in_(MENU_TEXTS))
 async def order_make(m: Message, state: FSMContext):
     uid = m.from_user.id
     topic = " ".join(m.text.split())[:80]
@@ -764,6 +784,243 @@ async def send_cert(c: CallbackQuery):
                                     caption="🎓 Sertifikatingiz. Do'stlaringizga ko'rsating!")
 
 
+# ---------- Do'st taklif qilish ----------
+async def pay_referral(c: CallbackQuery):
+    """Taklif qilingan o'quvchi birinchi testni tugatganda ikkalasiga bonus."""
+    r = one("SELECT ref FROM refs WHERE user_id=? AND paid=0", c.from_user.id)
+    if not r or not run("UPDATE refs SET paid=1 WHERE user_id=? AND paid=0", c.from_user.id).rowcount:
+        return
+    run("UPDATE users SET bal=bal+? WHERE id IN (?,?)", REF_BONUS, c.from_user.id, r["ref"])
+    await c.message.answer(f"🎁 Do'stingiz taklifi uchun balansingizga <b>{REF_BONUS} so'm</b> qo'shildi.")
+    try:
+        await c.bot.send_message(r["ref"], f"🎁 Taklif qilgan do'stingiz birinchi testni tugatdi. "
+                                 f"Balansingizga <b>{REF_BONUS} so'm</b> qo'shildi.")
+    except TelegramAPIError:
+        pass
+
+
+@router.callback_query(F.data == "invite")
+async def invite(c: CallbackQuery):
+    save_user(c.from_user)
+    me = await c.bot.me()
+    n = one("SELECT COUNT(*) n FROM refs WHERE ref=? AND paid=1", c.from_user.id)["n"]
+    await c.answer()
+    await c.message.answer(f"👥 <b>Do'st taklif qilish</b>\nShu havola orqali kirgan do'stingiz birinchi testni tugatsa, "
+                           f"ikkalangizga <b>{REF_BONUS} so'm</b> beriladi.\n\n"
+                           f"https://t.me/{me.username}?start=r_{c.from_user.id}\n\nTaklif qilganlar: {n} ta")
+
+
+# ---------- Promo-kod ----------
+class Promo(StatesGroup):
+    code = State()
+
+
+@router.callback_query(F.data == "promo")
+async def promo_ask(c: CallbackQuery, state: FSMContext):
+    save_user(c.from_user)
+    await state.set_state(Promo.code)
+    await c.answer()
+    await c.message.answer("🎁 Promo-kodni yozing. Bekor qilish: «📚 Fanlar».")
+
+
+@router.message(Promo.code, F.text, ~F.text.startswith("/"), ~F.text.in_(MENU_TEXTS))
+async def promo_use(m: Message, state: FSMContext):
+    code = m.text.strip().upper()[:30]
+    uid = m.from_user.id
+    p = one("SELECT * FROM promos WHERE code=?", code)
+    if not p:
+        await m.answer("Bunday promo-kod yo'q. Qayta yozing yoki «📚 Fanlar» ni bosing.")
+        return
+    if not run("INSERT OR IGNORE INTO promo_used VALUES(?,?)", uid, code).rowcount:
+        await state.clear()
+        await m.answer("Siz bu kodni ishlatgansiz.", reply_markup=menu(uid))
+        return
+    if not run("UPDATE promos SET used=used+1 WHERE code=? AND used<max_uses", code).rowcount:
+        run("DELETE FROM promo_used WHERE user_id=? AND code=?", uid, code)
+        await state.clear()
+        await m.answer("Bu kodning limiti tugagan.", reply_markup=menu(uid))
+        return
+    run("UPDATE users SET bal=bal+? WHERE id=?", p["amount"], uid)
+    await state.clear()
+    await m.answer(f"✅ Balansingizga <b>{p['amount']} so'm</b> qo'shildi!", reply_markup=menu(uid))
+
+
+# ---------- Sinf (maktab uchun guruh reytingi) ----------
+class Cls(StatesGroup):
+    name = State()
+
+
+def my_class(uid):
+    return one("SELECT c.* FROM classes c JOIN class_members m ON m.class_id=c.id WHERE m.user_id=?", uid)
+
+
+async def class_text(bot, c):
+    me = await bot.me()
+    top = rows("SELECT u.id, u.name, COALESCE(SUM(p.pts),0) s FROM class_members m JOIN users u ON u.id=m.user_id "
+               "LEFT JOIN points p ON p.user_id=u.id AND p.ts>=? WHERE m.class_id=? GROUP BY u.id "
+               "ORDER BY s DESC, u.name LIMIT 20", week_start(), c["id"])
+    n = one("SELECT COUNT(*) n FROM class_members WHERE class_id=?", c["id"])["n"]
+    medals = ["🥇", "🥈", "🥉"]
+    lines = "\n".join(f"{medals[i] if i < 3 else f'{i + 1}.'} {escape(u['name'])}: {u['s']} ball" for i, u in enumerate(top))
+    return (f"🏫 <b>{escape(c['name'])}</b> — {n} o'quvchi\n<b>Hafta reytingi</b>\n\n{lines}\n\n"
+            f"Sinfga qo'shilish havolasi:\nhttps://t.me/{me.username}?start=s_{c['code']}")
+
+
+@router.callback_query(F.data == "cls")
+async def class_view(c: CallbackQuery, state: FSMContext):
+    await state.clear()
+    save_user(c.from_user)
+    await c.answer()
+    mine = my_class(c.from_user.id)
+    if mine:
+        kb = ikb([("🚪 Sinfdan chiqish", "clsout")]) if mine["owner"] != c.from_user.id else None
+        await c.message.answer(await class_text(c.bot, mine), reply_markup=kb)
+        return
+    await c.message.answer("🏫 Sinf o'qituvchi yoki sinf rahbari ochadi: o'quvchilar havola orqali qo'shiladi va "
+                           "sinf ichida alohida reyting ko'rinadi.", reply_markup=ikb([("➕ Sinf ochish", "clsnew")]))
+
+
+@router.callback_query(F.data == "clsnew")
+async def class_new(c: CallbackQuery, state: FSMContext):
+    if my_class(c.from_user.id):
+        await c.answer("Siz allaqachon sinfdasiz.", show_alert=True)
+        return
+    await state.set_state(Cls.name)
+    await c.answer()
+    await c.message.answer("Sinf nomini yozing (masalan: <i>7-A sinf, 12-maktab</i>):")
+
+
+@router.message(Cls.name, F.text, ~F.text.startswith("/"), ~F.text.in_(MENU_TEXTS))
+async def class_create(m: Message, state: FSMContext):
+    name = " ".join(m.text.split())[:50]
+    if len(name) < 2:
+        await m.answer("Nomi qisqa. Qayta yozing.")
+        return
+    await state.clear()
+    if my_class(m.from_user.id):
+        return
+    code = secrets.token_hex(4)
+    cid = run("INSERT INTO classes(code,name,owner) VALUES(?,?,?)", code, name, m.from_user.id).lastrowid
+    run("INSERT OR REPLACE INTO class_members VALUES(?,?)", m.from_user.id, cid)
+    await m.answer("✅ Sinf ochildi.\n\n" + await class_text(m.bot, one("SELECT * FROM classes WHERE id=?", cid)),
+                   reply_markup=menu(m.from_user.id))
+
+
+async def join_class(m: Message, code):
+    cl = one("SELECT * FROM classes WHERE code=?", code)
+    if not cl:
+        await m.answer("Sinf topilmadi.")
+        return
+    if my_class(m.from_user.id):
+        await m.answer("Siz allaqachon sinfdasiz.")
+        return
+    run("INSERT OR REPLACE INTO class_members VALUES(?,?)", m.from_user.id, cl["id"])
+    await m.answer(f"✅ Siz <b>{escape(cl['name'])}</b> sinfiga qo'shildingiz.")
+
+
+@router.callback_query(F.data == "clsout")
+async def class_out(c: CallbackQuery):
+    mine = my_class(c.from_user.id)
+    if mine and mine["owner"] != c.from_user.id:
+        run("DELETE FROM class_members WHERE user_id=?", c.from_user.id)
+        await c.answer("Chiqdingiz")
+        await c.message.answer("Siz sinfdan chiqdingiz.")
+    else:
+        await c.answer()
+
+
+# ---------- Ustoz (savol-javob) ----------
+class Tutor(StatesGroup):
+    chat = State()
+
+
+TUTOR_SYS = ("Sen «Ustoz» — maktab o'quvchilari va abituriyentlar uchun o'quv yordamchisan. O'quvchi darajasi: {lvl}. "
+             "Faqat o'quv fanlari (matematika, fizika, kimyo, biologiya, ona tili, chet tillari, tarix, geografiya, informatika) bo'yicha savollarga javob ber; "
+             "boshqa mavzularda muloyimlik bilan rad et va o'quv savoli so'rashni taklif qil. "
+             "O'quvchi qaysi tilda yozsa, shu tilda javob ber (asosan o'zbek lotin). Masalani faqat javob bilan emas, qadam-baqadam tushuntir. "
+             "Aniq bilmasangiz, taxmin qilma — shuni ayt. Javob 900 belgidan oshmasin. "
+             "Markdown belgilari (*, #, `) ishlatma; formulalarni oddiy matnda yoz (x², √, ×, ÷). Rasmda masala bo'lsa, avval uni o'qib, keyin yech.")
+
+
+async def ai_chat(system, messages, max_tokens=900):
+    import aiohttp
+    body = {"model": AI_MODEL, "max_tokens": max_tokens, "system": system, "messages": messages}
+    hdr = {"x-api-key": API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json"}
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=90)) as ses:
+        async with ses.post("https://api.anthropic.com/v1/messages", json=body, headers=hdr) as r:
+            data = await r.json()
+    if r.status != 200:
+        raise RuntimeError(str(data)[:200])
+    return data["content"][0]["text"]
+
+
+def tutor_today(uid):
+    day = datetime.now(TZ).date().isoformat()
+    r = one("SELECT n FROM tutor_use WHERE user_id=? AND day=?", uid, day)
+    return day, (r["n"] if r else 0)
+
+
+@router.message(F.text == "🧑‍🏫 Ustoz")
+async def tutor_start(m: Message, state: FSMContext):
+    await state.clear()
+    save_user(m.from_user)
+    if not API_KEY:
+        await m.answer("Bu xizmat hozir ishlamaydi.")
+        return
+    _, n = tutor_today(m.from_user.id)
+    left = max(0, TUTOR_FREE - n)
+    await state.set_state(Tutor.chat)
+    await state.set_data({"h": []})
+    await m.answer("🧑‍🏫 <b>Ustoz</b> sizning savollaringizga javob beradi: masala, qoida yoki tushunmagan mavzu.\n\n"
+                   "Savolni yozing yoki <b>masala rasmini</b> yuboring.\n"
+                   f"Bugun bepul savol: {left} ta. Keyingisi {TUTOR_PRICE} so'm.\n"
+                   "Chiqish uchun pastdagi istalgan tugmani bosing.")
+
+
+@router.message(Tutor.chat, (F.text & ~F.text.in_(MENU_TEXTS) & ~F.text.startswith("/")) | F.photo)
+async def tutor_ask(m: Message, state: FSMContext):
+    import base64
+    uid = m.from_user.id
+    key = ("tu", uid)
+    if key in BUSY:
+        await m.answer("Oldingi savolga javob tayyorlanmoqda, kuting.")
+        return
+    q = (m.text or m.caption or "").strip()[:1500]
+    if not q and not m.photo:
+        return
+    user = save_user(m.from_user)
+    day, n = tutor_today(uid)
+    paid = uid != ADMIN_ID and n >= TUTOR_FREE
+    if paid and not charge(uid, TUTOR_PRICE):
+        await m.answer(f"Bugungi {TUTOR_FREE} ta bepul savol tugadi. Keyingi savol: <b>{TUTOR_PRICE} so'm</b>. "
+                       f"Balansingiz: {user['bal']} so'm — yetarli emas.",
+                       reply_markup=ikb([("💳 Balansni to'ldirish", "bal")]))
+        return
+    BUSY.add(key)
+    try:
+        content = []
+        if m.photo:
+            buf = await m.bot.download(m.photo[-1])
+            content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                                        "data": base64.b64encode(buf.read()).decode()}})
+        content.append({"type": "text", "text": q or "Rasmdagi masalani yechib bering."})
+        h = (await state.get_data()).get("h", [])[-6:]
+        msgs = h + [{"role": "user", "content": content}]
+        await m.bot.send_chat_action(m.chat.id, "typing")
+        ans = (await ai_chat(TUTOR_SYS.format(lvl=LEVELS.get(user["level"], "maktab")), msgs)).strip()[:3800]
+        run("INSERT INTO tutor_use(user_id,day,n) VALUES(?,?,1) ON CONFLICT(user_id,day) DO UPDATE SET n=n+1", uid, day)
+        h += [{"role": "user", "content": q or "(rasm)"}, {"role": "assistant", "content": ans}]
+        await state.update_data(h=h[-8:])
+        await m.answer(escape(ans))
+    except Exception as exc:  # noqa: BLE001
+        logging.warning("Ustoz xatosi: %s", exc)
+        if paid:
+            refund(uid, TUTOR_PRICE)
+        await m.answer("❌ Javob tayyorlanmadi" + (", pul qaytarildi" if paid else "") + ". Birozdan so'ng qayta yuboring.")
+    finally:
+        BUSY.discard(key)
+
+
 # ---------- Balans va to'lov ----------
 class Pay(StatesGroup):
     check = State()
@@ -779,7 +1036,8 @@ def bal_text(uid):
 
 
 def bal_kb():
-    rows_ = [[(f"{a} so'm", f"pay:{a}") for a in TOPUPS[:2]], [(f"{a} so'm", f"pay:{a}") for a in TOPUPS[2:]]]
+    rows_ = [[(f"{a} so'm", f"pay:{a}") for a in TOPUPS[:2]], [(f"{a} so'm", f"pay:{a}") for a in TOPUPS[2:]],
+             [("🎁 Promo-kod", "promo")]]
     return ikb(*rows_)
 
 
@@ -841,11 +1099,6 @@ async def pay_check(m: Message, state: FSMContext):
             logging.warning("Chek adminga yuborilmadi")
 
 
-@router.message(Pay.check)
-async def pay_wait_photo(m: Message):
-    await m.answer("Chek rasmini (skrinshot) yuboring. Bekor qilish: «📚 Fanlar».")
-
-
 # ---------- Reyting va profil ----------
 @router.message(F.text == "🏆 Reyting")
 async def rating(m: Message, state: FSMContext):
@@ -872,6 +1125,7 @@ def profile_view(uid):
             f"🔥 Ketma-ket kunlar: {u['streak'] or 0}\n"
             f"Kunlik dars: {'yoqilgan' if u['daily'] else 'o‘chirilgan'}")
     return text, ikb([("Darajani o'zgartirish", "chlvl")],
+                     [("👥 Do'st taklif qilish", "invite"), ("🏫 Sinfim", "cls")],
                      [("🔕 Kunlik darsni o'chirish" if u["daily"]
                        else "🔔 Kunlik darsni yoqish", "daily")])
 
@@ -897,6 +1151,11 @@ async def toggle_daily(c: CallbackQuery):
     await c.answer("Saqlandi")
     text, kb = profile_view(c.from_user.id)
     await c.message.edit_text(text, reply_markup=kb)
+
+
+@router.message(Pay.check)
+async def pay_wait_photo(m: Message):
+    await m.answer("Chek rasmini (skrinshot) yuboring. Bekor qilish: «📚 Fanlar».")
 
 
 # ---------- Admin ----------
@@ -942,6 +1201,7 @@ async def adm_menu(m: Message, state: FSMContext):
     await state.clear()
     await m.answer("⚙️ Admin panel", reply_markup=ikb(
         [("➕ Fan", "adm:sub"), ("➕ Dars", "adm:les")],
+        [("📚 Reja bo'yicha darslar", "adm:plan")],
         [("🤖 Avto dars", "adm:auto")],
         [("➕ Savol", "adm:pick:q"), ("🗑 Darsni o'chirish", "adm:pick:x")],
         [("📊 Statistika", "adm:stat")]))
@@ -1064,6 +1324,21 @@ async def adm_pay_no(c: CallbackQuery):
         pass
 
 
+@admin.message(Command("promo"))
+async def adm_promo(m: Message, command: CommandObject):
+    """/promo KOD SUMMA SONI — masalan: /promo YANGIYIL 3000 50"""
+    try:
+        code, amount, n = (command.args or "").split()
+        code, amount, n = code.upper()[:30], int(amount), int(n)
+        assert amount > 0 and n > 0
+    except (ValueError, AssertionError):
+        await m.answer("Format: <code>/promo KOD SUMMA SONI</code>\nMasalan: <code>/promo YANGIYIL 3000 50</code>")
+        return
+    run("INSERT OR REPLACE INTO promos(code,amount,max_uses,used) VALUES(?,?,?,COALESCE((SELECT used FROM promos WHERE code=?),0))",
+        code, amount, n, code)
+    await m.answer(f"✅ Promo-kod: <code>{code}</code> — {amount} so'm, {n} kishi uchun.")
+
+
 @admin.message(Command("bal"))
 async def adm_bal(m: Message, command: CommandObject):
     """/bal USER_ID SUMMA — qo'lda balans berish (manfiy bo'lsa ayiradi)."""
@@ -1091,7 +1366,8 @@ LEVEL_DESC = {1: "1-4-sinf o'quvchilari (juda sodda, qisqa gaplar)",
 async def make_lesson(subject, level, topic):
     """Tizim orqali dars va savollar tuzadi. (matn, [[savol,[javoblar],izoh]]) qaytaradi."""
     prompt = (f"Fan: {subject}. Auditoriya: {LEVEL_DESC[level]}. Mavzu: {topic}.\n"
-              "O'zbek tilida (lotin yozuvi) qisqa dars tuz.\n"
+              "O'zbek tilida (lotin yozuvi) qisqa dars tuz. Agar bu chet tili yoki rus tili fani bo'lsa, tushuntirishni o'zbekcha yoz, "
+              "misollar va qoidalarni esa o'sha tilda (tarjimasi bilan) keltir.\n"
               "1) 'matn': 700-1400 belgi. Tushuntirish, 1-2 aniq misol va 'Eslab qoling' bandi. Markdown belgilari (*, #) ishlatma.\n"
               "2) 'savollar': aynan 6 ta test savoli. Har biri [savol, [to'g'ri javob, xato1, xato2, xato3], izoh]. "
               "To'g'ri javob HAR DOIM birinchi. To'g'ri javob boshqalaridan uzunroq bo'lmasin; xato javoblar ishonarli bo'lsin. "
@@ -1172,6 +1448,105 @@ async def adm_auto_run(m: Message, state: FSMContext):
         await m.answer(msg)
 
     asyncio.create_task(job())
+
+
+# ----- o'quv reja bo'yicha ommaviy dars tuzish
+def plan_missing(sname, level):
+    """Rejadagi, lekin bazada hali yo'q mavzular."""
+    from mavzular import REJA
+    sub = one("SELECT id FROM subjects WHERE name=?", sname)
+    topics = REJA.get(sname, {}).get(level, [])
+    have = {r["t"] for r in rows("SELECT lower(title) t FROM lessons WHERE subject_id=? AND level=?", sub["id"], level)} if sub else set()
+    return sub, [t for t in topics if t[:60].lower() not in have]
+
+
+@admin.callback_query(F.data == "adm:plan")
+async def adm_plan(c: CallbackQuery):
+    from mavzular import REJA
+    await c.answer()
+    if not API_KEY:
+        await c.message.answer("ANTHROPIC_API_KEY Railway Variables'ga qo'yilmagan.")
+        return
+    kb = []
+    for sname in REJA:
+        miss = sum(len(plan_missing(sname, lv)[1]) for lv in (1, 2, 3))
+        kb.append([(f"{sname} — yo'q: {miss} ta", f"adm:pl:{sname}")])
+    await c.message.answer("📚 O'quv reja bo'yicha darslar. Qaysi fan?", reply_markup=ikb(*kb))
+
+
+@admin.callback_query(F.data.startswith("adm:pl:"))
+async def adm_plan_level(c: CallbackQuery):
+    await c.answer()
+    sname = c.data.split(":", 2)[2]
+    kb = [[(f"{LEVELS[lv]} — yo'q: {len(plan_missing(sname, lv)[1])} ta", f"adm:pg:{lv}:{sname}")] for lv in (1, 2, 3)]
+    kb.append([("Hammasi", f"adm:pg:0:{sname}")])
+    await c.message.answer(f"{sname}: qaysi daraja?", reply_markup=ikb(*kb))
+
+
+@admin.callback_query(F.data.startswith("adm:pg:"))
+async def adm_plan_confirm(c: CallbackQuery):
+    await c.answer()
+    _, _, lv, sname = c.data.split(":", 3)
+    levels = (1, 2, 3) if lv == "0" else (int(lv),)
+    todo = sum(len(plan_missing(sname, l)[1]) for l in levels)
+    if not todo:
+        await c.message.answer("Bu bo'limda hamma mavzu allaqachon bor ✅")
+        return
+    await c.message.answer(f"{sname}: <b>{todo}</b> ta dars tuziladi (taxminan ${todo * 0.012:.2f}, {todo * 40 // 60 + 1} daqiqa). Boshlaymizmi?",
+                           reply_markup=ikb([("✅ Boshlash", f"adm:pr2:{lv}:{sname}"), ("Bekor", "adm:end")]))
+
+
+@admin.callback_query(F.data.startswith("adm:pr2:"))
+async def adm_plan_run(c: CallbackQuery):
+    await c.answer()
+    _, _, lv, sname = c.data.split(":", 3)
+    if ("plan", 0) in BUSY:
+        await c.message.answer("Boshqa reja hozir tuzilmoqda, tugashini kuting.")
+        return
+    levels = (1, 2, 3) if lv == "0" else (int(lv),)
+    jobs = []
+    for l in levels:
+        sub, miss = plan_missing(sname, l)
+        jobs += [(sub["id"], l, t) for t in miss]
+    msg = await c.message.answer(f"⏳ 0/{len(jobs)} tayyor...")
+    BUSY.add(("plan", 0))
+
+    async def one_job(sem, sid, level, topic, stat):
+        async with sem:
+            for attempt in range(3):
+                try:
+                    matn, qs = await make_lesson(sname, level, topic)
+                    with db:
+                        lid = db.execute("INSERT INTO lessons(subject_id,level,title,body) VALUES(?,?,?,?)",
+                                         (sid, level, topic[:60], matn)).lastrowid
+                        for q in qs:
+                            add_question(lid, *q)
+                    stat["ok"] += 1
+                    break
+                except Exception as exc:  # noqa: BLE001
+                    logging.warning("Reja darsi (%s) %s: %s", topic, attempt + 1, exc)
+                    await asyncio.sleep(3 * (attempt + 1))
+            else:
+                stat["bad"].append(topic)
+            if (stat["ok"] + len(stat["bad"])) % 5 == 0:
+                try:
+                    await msg.edit_text(f"⏳ {stat['ok'] + len(stat['bad'])}/{len(jobs)} tayyor...")
+                except TelegramAPIError:
+                    pass
+
+    async def runner():
+        stat = {"ok": 0, "bad": []}
+        try:
+            sem = asyncio.Semaphore(3)
+            await asyncio.gather(*(one_job(sem, sid, l, t, stat) for sid, l, t in jobs))
+        finally:
+            BUSY.discard(("plan", 0))
+        text = f"✅ {sname}: {stat['ok']} ta dars qo'shildi."
+        if stat["bad"]:
+            text += "\n❌ Chiqmadi (qayta bosing, faqat shular tuziladi): " + escape(", ".join(stat["bad"]))
+        await c.message.answer(text)
+
+    asyncio.create_task(runner())
 
 
 @admin.callback_query(F.data == "adm:end")

@@ -44,3 +44,12 @@ Chek sizga keladi: ✅ Tasdiqlash bosilsa balansga tushadi. Qo'lda berish: `/bal
 
 ## Avto dars
 /admin - 🤖 Avto dars: fan, daraja, keyin mavzularni (har biri yangi qatorda) yozing.
+
+## Qo'shimcha
+- Do'st taklif qilish: profilda «👥 Do'st taklif qilish». Bonus: `TAKLIF_BONUS=1000` (taklif qilingan do'st birinchi testni tugatgach ikkalasiga).
+- Promo-kod (admin): `/promo KOD SUMMA SONI`, masalan `/promo YANGIYIL 3000 50`. Foydalanuvchi: Balans - 🎁 Promo-kod.
+- Sinf: profilda «🏫 Sinfim». O'qituvchi sinf ochadi, o'quvchilar havola orqali qo'shiladi, sinf ichida hafta reytingi.
+
+## Ustoz va o'quv reja
+- 🧑‍🏫 Ustoz: o'quvchi savol yozadi yoki masala rasmini yuboradi. Kuniga `USTOZ_BEPUL=3` ta bepul, keyin `USTOZ_NARX=300` so'm.
+- /admin - 📚 Reja bo'yicha darslar: fan va darajani tanlang, reja (`mavzular.py`) bo'yicha yo'q darslar tuziladi. Mavzular ro'yxatini `mavzular.py` da o'zgartirish mumkin.
