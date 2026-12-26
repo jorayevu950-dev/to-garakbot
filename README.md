@@ -34,6 +34,7 @@ Endi `/admin` buyrug'i faqat sizda ishlaydi.
    - `ANTHROPIC_API_KEY` (avtomatik dars tuzish uchun), `AI_MODEL` (ixtiyoriy, standart claude-haiku-4-5)
    - `KARTA` (karta raqami), `KARTA_EGASI` (ism-familiya)
    - `DARS_NARX=1000` (yangi dars narxi), `BEPUL_DARS=2` (bepul darslar soni)
+   - ixtiyoriy: `TUSHUN_NARX=500`, `MAVZU_NARX=2000`, `STREAK_KUN=7`
 3. Servisga Volume ulang, Mount path: `/data`. Usiz har yangilanishda ma'lumotlar o'chadi.
 4. Bot bir vaqtda faqat bitta joyda ishlasin.
 
