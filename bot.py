@@ -178,6 +178,18 @@ def grade_kb():
     return ikb(*kb)
 
 
+def md_clean(t):
+    """Matndagi Markdown belgilarini (**qalin**, # sarlavha, ---) Telegram HTML'iga aylantiradi."""
+    t = escape(t or "")
+    t = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t, flags=re.S)
+    t = re.sub(r"(?m)^\s*#{1,6}\s*(.+?)\s*$", r"<b>\1</b>", t)
+    t = re.sub(r"(?m)^\s*[-_*]{3,}\s*$", "", t)
+    t = re.sub(r"`([^`\n]+)`", r"<code>\1</code>", t)
+    t = t.replace("**", "")
+    t = re.sub(r"(?m)^\s*\*\s+", "• ", t)
+    return re.sub(r"\n{3,}", "\n\n", t).strip()
+
+
 GRADE_ASK = "Sinfingizni tanlang (keyin profilda o'zgartirish mumkin):"
 
 
@@ -201,7 +213,7 @@ def levels_kb(prefix):
 
 
 def lesson_view(lesson):
-    body = lesson["body"] if lesson["title"].startswith(WS_PREFIX) else escape(lesson["body"])
+    body = lesson["body"] if lesson["title"].startswith(WS_PREFIX) else md_clean(lesson["body"])
     text = (f"<b>{escape(lesson['subject'])}: {escape(lesson['title'])}</b>\n\n{body}")
     if len(text) > 4000:
         text = text[:text.rfind("\n", 0, 3990)] if lesson["title"].startswith(WS_PREFIX) else text[:3990] + "…"
@@ -316,8 +328,14 @@ async def show_subjects(m: Message, state: FSMContext):
         subs = rows("SELECT s.id, s.name, COUNT(l.id) n FROM subjects s LEFT JOIN lessons l "
                     "ON l.subject_id=s.id AND l.level=? GROUP BY s.id ORDER BY n=0, s.id", user["level"])
         head = f"Fanni tanlang ({grade_label(user)}):"
+    if not admin_view:
+        subs = [x for x in subs if x["n"]]
+        if not subs:
+            await m.answer(f"📚 {grade_label(user)} uchun darslar tayyorlanmoqda. Tez orada paydo bo'ladi.\n"
+                           "Hozir «🧑‍🏫 Ustoz» yoki «🗣 Suhbat» dan foydalanishingiz mumkin.")
+            return
     await m.answer(head, reply_markup=ikb(
-        *[[(f"{s['name']} ({s['n']} dars)" if s["n"] else f"{s['name']} (tez orada)",
+        *[[(f"{s['name']} ({s['n']} dars)" if s["n"] else f"{s['name']} (hali dars yo'q)",
             f"sub:{s['id']}")] for s in subs]))
 
 
@@ -354,7 +372,7 @@ async def show_lessons(c: CallbackQuery):
     lv = user["level"] if c.from_user.id != ADMIN_ID else None
     items, kb, _, _ = lessons_page(user["id"], sid, lv, 0)
     if not items:
-        await c.answer("Bu fanda darslar tez orada qo'shiladi.", show_alert=True)
+        await c.answer("Bu fanda darslar tayyorlanmoqda.", show_alert=True)
         return
     await c.answer()
     note = "" if not user["level"] else f" — narxi {price_of(user['level'])} so'm"
@@ -684,7 +702,7 @@ async def explain_lesson(c: CallbackQuery):
                 await wait.delete()
             except TelegramAPIError:
                 pass
-        await c.message.answer("🤔 <b>Soddaroq tushuntirish</b>\n\n" + escape(text))
+        await c.message.answer("🤔 <b>Soddaroq tushuntirish</b>\n\n" + md_clean(text)[:3900])
     except Exception as exc:  # noqa: BLE001
         logging.warning("Tushuntirish xatosi: %s", exc)
         await c.message.answer("❌ Tayyorlab bo'lmadi. Birozdan so'ng qayta urinib ko'ring.")
@@ -1087,12 +1105,12 @@ async def tutor_ask(m: Message, state: FSMContext):
         msgs = h + [{"role": "user", "content": content}]
         await m.bot.send_chat_action(m.chat.id, "typing")
         sysmsg = (await state.get_data()).get("sys") or TUTOR_SYS.format(lvl=grade_label(user) if user["level"] else "maktab")
-        ans = (await ai_chat(sysmsg, msgs)).strip()[:3800]
+        ans = (await ai_chat(sysmsg, msgs)).strip()[:3500]
         if paid:
             run("UPDATE users SET tq=MAX(0,COALESCE(tq,0)-1) WHERE id=?", uid)
         h += [{"role": "user", "content": q or "(rasm)"}, {"role": "assistant", "content": ans}]
         await state.update_data(h=h[-8:])
-        await m.answer(escape(ans))
+        await m.answer(md_clean(ans)[:4000])
     except Exception as exc:  # noqa: BLE001
         logging.warning("Ustoz xatosi: %s", exc)
         await m.answer("❌ Javob tayyorlanmadi (savolingiz hisobdan yechilmadi). Birozdan so'ng qayta yuboring.")
