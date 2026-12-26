@@ -60,14 +60,14 @@ _PHR_L2 = ["Restoranda", "Do'konda va bozorda", "Yo'l so'rash", "Mehmonxonada", 
 LANG_EXTRA = {
  "Ingliz tili": {
   1: ["Lug'at: Ranglar va shakllar", "Lug'at: Hayvonlar", "Lug'at: Oila a'zolari", "So'zlashgich: Tanishuv va salomlashish"],
-  2: [f"Lug'at: {t}" for t in _COMMON_L2 + ["Texnologiya va internet", "His-tuyg'ular", "Ob-havo", "Eng ko'p ishlatiladigan 30 ta fe'l"]]
+  2: [f"Lug'at: {t}" for t in _COMMON_L2 + ["Texnologiya va internet", "His-tuyg'ular", "Ob-havo", "Eng kerakli fe'llar"]]
      + [f"So'zlashgich: {t}" for t in _PHR_L2 + ["Aeroportda", "Ish suhbati (intervyu)"]],
   3: ["Lug'at: IELTS - Education", "Lug'at: IELTS - Environment", "Lug'at: IELTS - Technology", "Lug'at: IELTS - Health",
       "Lug'at: Academic words - 1-to'plam", "Lug'at: Academic words - 2-to'plam", "Lug'at: Phrasal verbs - 1-to'plam",
       "Lug'at: Idioms - 1-to'plam", "Lug'at: Idioms - 2-to'plam", "So'zlashgich: IELTS Speaking Part 1", "So'zlashgich: Fikr bildirish iboralari"]},
  "Rus tili": {
   1: ["Lug'at: Ranglar", "Lug'at: Hayvonlar", "Lug'at: Oila", "So'zlashgich: Salomlashish va tanishuv"],
-  2: [f"Lug'at: {t}" for t in _COMMON_L2 + ["Eng ko'p ishlatiladigan 30 ta fe'l", "Eng ko'p ishlatiladigan sifatlar", "Sonlar, vaqt va narx"]]
+  2: [f"Lug'at: {t}" for t in _COMMON_L2 + ["Eng kerakli fe'llar", "Eng ko'p ishlatiladigan sifatlar", "Sonlar, vaqt va narx"]]
      + [f"So'zlashgich: {t}" for t in _PHR_L2 + ["Taksi va transport", "Narx va pul", "Ish va ofis"]]
      + ["Rus tilini noldan: alifbo va o'qish qoidalari", "Rus tilini noldan: tovushlar, urg'u va talaffuz", "Rus tilini noldan: o'zim haqimda (Я...)",
         "Rus tilini noldan: hozirgi zamon fe'llari", "Rus tilini noldan: predloglar в, на, из", "Rus tilini noldan: savol so'zlari",
@@ -92,6 +92,6 @@ for _name, _l in TIL_LANGS.items():
     TIL_REJA[_name] = {4: [
         f"1-dars: {_SCRIPT[_l]}", "2-dars: Salomlashish va tanishuv", "3-dars: Sonlar 1-100", "4-dars: Men va oilam (olmoshlar va 'bo'lmoq' fe'li)",
         "5-dars: Hozirgi zamon fe'llari", "6-dars: Savol berish va inkor", "7-dars: Kun, oy va vaqt", "8-dars: Yo'nalish so'rash va transport",
-        "Lug'at: Oila va qarindoshlar", "Lug'at: Ovqat va ichimliklar", "Lug'at: Sonlar, vaqt va ranglar", "Lug'at: Eng ko'p ishlatiladigan 30 ta fe'l",
+        "Lug'at: Oila va qarindoshlar", "Lug'at: Ovqat va ichimliklar", "Lug'at: Sonlar, vaqt va ranglar", "Lug'at: Eng kerakli fe'llar",
         "So'zlashgich: Salomlashish va tanishuv", "So'zlashgich: Do'konda va narx so'rash", "So'zlashgich: Restoran va kafe",
         "So'zlashgich: Sayohat va mehmonxona", "So'zlashgich: Shifokor va yordam so'rash"]}

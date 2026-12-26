@@ -336,7 +336,7 @@ Foydali: **It takes 10 minutes** — 10 daqiqa ketadi.""",
    ("month", "oy (vaqt)", "[manθ]", "This month is cold.", "Bu oy sovuq."),
    ("year", "yil", "[yer]", "This year I study English.", "Bu yil men ingliz tilini o'rganyapman."),
   ], "tip": "Rang so'zi otdan oldin keladi: a red car (qizil mashina), o'zbekchadagi kabi."},
- {"t": "Lug'at: Eng ko'p ishlatiladigan 30 ta fe'l",
+ {"t": "Lug'at: Eng kerakli fe'llar",
   "w": [
    ("be", "bo'lmoq", "[bi:]", "I want to be a doctor.", "Men shifokor bo'lishni xohlayman."),
    ("have", "ega bo'lmoq", "[hæv]", "I have a car.", "Mening mashinam bor."),

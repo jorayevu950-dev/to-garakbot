@@ -113,6 +113,7 @@ def init_db():
     CREATE TABLE IF NOT EXISTS wrong(user_id INT, question_id INT, ts INT,
         UNIQUE(user_id, question_id));
     CREATE TABLE IF NOT EXISTS tutor_use(user_id INT, day TEXT, n INT DEFAULT 0, UNIQUE(user_id, day));
+    CREATE TABLE IF NOT EXISTS quizstate(user_id INTEGER PRIMARY KEY, data TEXT);
     CREATE TABLE IF NOT EXISTS explain(lesson_id INTEGER PRIMARY KEY, body TEXT);
     CREATE TABLE IF NOT EXISTS points(user_id INT, question_id INT, pts INT,
         ts INT, wk INT, UNIQUE(user_id, question_id, wk));
@@ -479,7 +480,17 @@ async def buy_lesson(c: CallbackQuery):
 
 
 # ---------- Test ----------
-async def begin_quiz(m: Message, state: FSMContext, lesson_id, duel=None, only=None):
+def qs_save(uid, d):
+    run("INSERT OR REPLACE INTO quizstate VALUES(?,?)", uid, json.dumps(d))
+
+
+def qs_load(uid):
+    r = one("SELECT data FROM quizstate WHERE user_id=?", uid)
+    return json.loads(r["data"]) if r else {}
+
+
+async def begin_quiz(m: Message, state: FSMContext, lesson_id, duel=None, only=None, uid=None):
+    uid = uid or m.chat.id
     ids = only or [r["id"] for r in rows("SELECT id FROM questions WHERE lesson_id=?", lesson_id)]
     if not ids:
         await m.answer("Bu darsda hali test yo'q.")
@@ -493,13 +504,14 @@ async def begin_quiz(m: Message, state: FSMContext, lesson_id, duel=None, only=N
         else:
             run("UPDATE duels SET qids=? WHERE id=?", json.dumps(ids), duel)
     await state.set_state(Quiz.active)
-    await state.set_data({"run": secrets.token_hex(3), "ids": ids, "pos": 0,
-                          "score": 0, "earned": 0, "lesson": lesson_id, "duel": duel})
-    await ask(m, state)
+    data = {"run": secrets.token_hex(3), "ids": ids, "pos": 0,
+            "score": 0, "earned": 0, "lesson": lesson_id, "duel": duel}
+    await state.set_data(data)
+    await ask(m, state, uid, data)
 
 
-async def ask(m: Message, state: FSMContext):
-    d = await state.get_data()
+async def ask(m: Message, state: FSMContext, uid=None, d=None):
+    d = d or await state.get_data()
     q = one("SELECT * FROM questions WHERE id=?", d["ids"][d["pos"]])
     if not q:
         await state.clear()
@@ -508,7 +520,9 @@ async def ask(m: Message, state: FSMContext):
     options = json.loads(q["options"])
     order = list(range(len(options)))
     random.shuffle(order)
+    d["order"] = order
     await state.update_data(order=order)
+    qs_save(uid or m.chat.id, d)
     lines = "\n".join(f"<b>{LETTERS[i]})</b> {escape(options[o])}"
                       for i, o in enumerate(order))
     await m.answer(f"Savol {d['pos'] + 1}/{len(d['ids'])}\n\n"
@@ -521,13 +535,19 @@ async def ask(m: Message, state: FSMContext):
 async def start_test(c: CallbackQuery, state: FSMContext):
     save_user(c.from_user)
     await c.answer()
-    await begin_quiz(c.message, state, int(c.data.split(":")[1]))
+    await begin_quiz(c.message, state, int(c.data.split(":")[1]), uid=c.from_user.id)
 
 
 @router.callback_query(F.data.startswith("ans:"))
 async def answer(c: CallbackQuery, state: FSMContext):
     _, run_id, pos, choice = c.data.split(":")
+    uid = c.from_user.id
     d = await state.get_data()
+    if d.get("run") != run_id:
+        d = qs_load(uid)          # bot qayta ishga tushgan bo'lsa ham test davom etadi
+        if d.get("run") == run_id:
+            await state.set_state(Quiz.active)
+            await state.set_data(d)
     if d.get("run") != run_id or d["pos"] != int(pos):
         await c.answer("Bu savol eskirgan. Testni qaytadan boshlang.")
         return
@@ -536,6 +556,7 @@ async def answer(c: CallbackQuery, state: FSMContext):
     d["pos"] += 1
     d["score"] += right
     await state.set_data(d)
+    qs_save(uid, d)
     qid = d["ids"][int(pos)]
     if right:
         run("DELETE FROM wrong WHERE user_id=? AND question_id=?", c.from_user.id, qid)
@@ -547,6 +568,7 @@ async def answer(c: CallbackQuery, state: FSMContext):
                   c.from_user.id, qid, POINTS, int(time.time()), week_start()).rowcount
         d["earned"] += POINTS * got
         await state.set_data(d)
+        qs_save(uid, d)
     await c.answer("To'g'ri! ✅" if right else "Xato ❌")
     q = one("SELECT * FROM questions WHERE id=?", qid)
     if q:
@@ -558,9 +580,10 @@ async def answer(c: CallbackQuery, state: FSMContext):
         except TelegramBadRequest:
             pass
     if d["pos"] < len(d["ids"]):
-        await ask(c.message, state)
+        await ask(c.message, state, uid, d)
         return
     await state.clear()
+    run("DELETE FROM quizstate WHERE user_id=?", uid)
     total = len(d["ids"])
     new_done = False
     if d["lesson"] and d["score"] * 2 >= total:
