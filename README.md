@@ -47,7 +47,7 @@ Chek sizga keladi: ✅ Tasdiqlash bosilsa balansga tushadi. Qo'lda berish: `/bal
 
 ## Narxlar (hammasi pullik)
 - Dars: `NARX_BOSHLANGICH=5000`, `NARX_ORTA=7000`, `NARX_ABITURIYENT=10000` (dars narxiga test va vazifalar kiradi)
-- «Tushunmadim»: `TUSHUN_NARX=5000`; mavzu buyurtma: `MAVZU_NARX=10000`
+- «Tushunmadim» bepul (har dars uchun bir marta tuziladi va hammaga ko'rsatiladi); mavzu buyurtma: `MAVZU_NARX=10000`
 - Ustoz: `USTOZ_PAKET_SAVOL=10` ta savol = `USTOZ_PAKET_NARX=5000` so'm
 - Admin hamma narsani bepul ko'radi.
 
@@ -61,3 +61,12 @@ Abituriyent darslari chuqur, 10 ta qiyin test va 5 ta vazifa (javobni bot tekshi
 ## Video darslar
 /admin - 🎬 Video qo'shish: darsni tanlang, video fayl yuboring yoki havola yozing. Videosi yo'q abituriyent darsida
 «Video darslarni qidirish» tugmasi (YouTube qidiruvi) chiqadi.
+
+## Tillar (Ingliz va Rus)
+- «🗣 Lug'at» (20 ta so'z: talaffuz, misol, tarjima) va «💬 So'zlashgich» (16 ta tayyor ibora) to'plamlari: reja bo'yicha tuziladi, testlar avtomatik (so'z-tarjima, tarjima-so'z, bo'sh joyni to'ldirish).
+- «🗣 Suhbat»: rolli suhbat mashqi (restoran, aeroport, do'kon va h.k.), xatolarni tuzatadi. Ustoz paketidan yechiladi.
+- Rus tili: «Rus tilini noldan» darslari.
+
+## Video avtomatik topish (ixtiyoriy)
+`YOUTUBE_API_KEY` (Google Cloud - YouTube Data API v3, bepul kvota) qo'ysangiz, dars ochilganda mos video topilib biriktiriladi
+(har dars uchun bir marta). Admin istasa o'z videosini «🎬 Video qo'shish» orqali almashtiradi.

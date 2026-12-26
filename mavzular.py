@@ -51,3 +51,30 @@ REJA = {
   3: ["Sanoq sistemalarida hisoblash", "Mantiqiy ifodalar va jadvallar", "Axborot hajmi masalalari", "Python: shartlar va sikllar (masalalar)", "Python: ro'yxat va lug'at", "Python: funksiyalar va rekursiya", "Algoritmlar tahlili", "SQL so'rovlari", "Excel formulalari", "Tarmoq va xavfsizlik", "HTML va CSS asoslari", "DTM informatika test turlari"],
  },
 }
+
+
+# ---- Til o'rganish: lug'at, so'zlashgich va Rus tilini noldan o'rganish
+_COMMON_L2 = ["Kundalik buyumlar", "Ovqat va ichimliklar", "Kiyim-kechak", "Shahar va transport", "Salomatlik va tana a'zolari",
+              "Ish va kasblar", "Sayohat va mehmonxona", "Uy va mebel"]
+_PHR_L2 = ["Restoranda", "Do'konda va bozorda", "Yo'l so'rash", "Mehmonxonada", "Shifokorda", "Telefon suhbati", "Tanishuv va suhbat"]
+LANG_EXTRA = {
+ "Ingliz tili": {
+  1: ["Lug'at: Ranglar va shakllar", "Lug'at: Hayvonlar", "Lug'at: Oila a'zolari", "So'zlashgich: Tanishuv va salomlashish"],
+  2: [f"Lug'at: {t}" for t in _COMMON_L2 + ["Texnologiya va internet", "His-tuyg'ular", "Ob-havo", "Eng ko'p ishlatiladigan 30 ta fe'l"]]
+     + [f"So'zlashgich: {t}" for t in _PHR_L2 + ["Aeroportda", "Ish suhbati (intervyu)"]],
+  3: ["Lug'at: IELTS - Education", "Lug'at: IELTS - Environment", "Lug'at: IELTS - Technology", "Lug'at: IELTS - Health",
+      "Lug'at: Academic words - 1-to'plam", "Lug'at: Academic words - 2-to'plam", "Lug'at: Phrasal verbs - 1-to'plam",
+      "Lug'at: Idioms - 1-to'plam", "Lug'at: Idioms - 2-to'plam", "So'zlashgich: IELTS Speaking Part 1", "So'zlashgich: Fikr bildirish iboralari"]},
+ "Rus tili": {
+  1: ["Lug'at: Ranglar", "Lug'at: Hayvonlar", "Lug'at: Oila", "So'zlashgich: Salomlashish va tanishuv"],
+  2: [f"Lug'at: {t}" for t in _COMMON_L2 + ["Eng ko'p ishlatiladigan 30 ta fe'l", "Eng ko'p ishlatiladigan sifatlar", "Sonlar, vaqt va narx"]]
+     + [f"So'zlashgich: {t}" for t in _PHR_L2 + ["Taksi va transport", "Narx va pul", "Ish va ofis"]]
+     + ["Rus tilini noldan: alifbo va o'qish qoidalari", "Rus tilini noldan: tovushlar, urg'u va talaffuz", "Rus tilini noldan: o'zim haqimda (Я...)",
+        "Rus tilini noldan: hozirgi zamon fe'llari", "Rus tilini noldan: predloglar в, на, из", "Rus tilini noldan: savol so'zlari",
+        "Rus tilini noldan: sonlar va narxlar", "Rus tilini noldan: yo'nalish so'rash"],
+  3: ["Lug'at: Ilmiy uslub so'zlari", "Lug'at: Rasmiy ish yuritish so'zlari", "Lug'at: Frazeologizmlar va iboralar", "Lug'at: Sinonim va antonimlar",
+      "So'zlashgich: Rasmiy muloqot", "So'zlashgich: Ish suhbati"]},
+}
+for _f, _d in LANG_EXTRA.items():
+    for _lv, _t in _d.items():
+        REJA[_f][_lv] = REJA[_f][_lv] + _t

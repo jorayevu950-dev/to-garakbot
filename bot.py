@@ -39,7 +39,7 @@ CARD_OWNER = os.getenv("KARTA_EGASI", "").strip()
 API_KEY = os.getenv("ANTHROPIC_API_KEY", "").strip()
 AI_MODEL = os.getenv("AI_MODEL", "claude-haiku-4-5").strip()
 TOPUPS = [5000, 10000, 20000, 50000, 100000]
-EXPLAIN_PRICE = int(os.getenv("TUSHUN_NARX", "5000").strip() or 5000)   # «Tushunmadim» narxi
+YT_KEY = os.getenv("YOUTUBE_API_KEY", "").strip()                      # video darslarni avtomatik topish (ixtiyoriy)
 ORDER_PRICE = int(os.getenv("MAVZU_NARX", "10000").strip() or 10000)    # mavzu buyurtma narxi
 CERT_MIN = 5                                                          # sertifikat uchun fanda kamida shuncha dars
 TUTOR_PACK = int(os.getenv("USTOZ_PAKET_SAVOL", "10").strip() or 10)     # bir paketdagi savollar soni
@@ -185,7 +185,7 @@ MENU = ReplyKeyboardMarkup(resize_keyboard=True, keyboard=[
     [KeyboardButton(text="📚 Fanlar"), KeyboardButton(text="🧑‍🏫 Ustoz")],
     [KeyboardButton(text="✍️ Mavzu buyurtma"), KeyboardButton(text="🔁 Xatolarim")],
     [KeyboardButton(text="🏆 Reyting"), KeyboardButton(text="👤 Profil")],
-    [KeyboardButton(text="💳 Balans")]])
+    [KeyboardButton(text="💳 Balans"), KeyboardButton(text="🗣 Suhbat")]])
 MENU_TEXTS = {b.text for row in MENU.keyboard for b in row} | {"⚙️ Admin"}
 
 
@@ -201,26 +201,53 @@ def levels_kb(prefix):
 
 
 def lesson_view(lesson):
-    text = (f"<b>{escape(lesson['subject'])}: {escape(lesson['title'])}</b>\n\n"
-            f"{escape(lesson['body'])}")
+    body = lesson["body"] if lesson["title"].startswith(WS_PREFIX) else escape(lesson["body"])
+    text = (f"<b>{escape(lesson['subject'])}: {escape(lesson['title'])}</b>\n\n{body}")
     if len(text) > 4000:
-        text = text[:3990] + "…"
+        text = text[:text.rfind("\n", 0, 3990)] if lesson["title"].startswith(WS_PREFIX) else text[:3990] + "…"
     lid = lesson["id"]
     kb = []
+    has_vid = bool(lesson["video_id"] or (lesson["video_url"] and lesson["video_url"] != "-"))
     if lesson["video_id"]:
         kb.append([("🎬 Video dars", f"vid:{lid}")])
-    elif lesson["video_url"]:
+    elif has_vid:
         kb.append([("🎬 Video dars", lesson["video_url"])])
     nt = one("SELECT COUNT(*) n FROM tasks WHERE lesson_id=?", lid)["n"]
     kb.append([("📝 Testni boshlash", f"test:{lid}")])
     if nt:
         kb.append([(f"🧩 Qiyin vazifa ({nt} ta)", f"hw:{lid}")])
     kb.append([("🤔 Tushunmadim", f"ex:{lid}"), ("⚔️ Bellashuv", f"duel:{lid}")])
-    if lesson["level"] == 3 and not lesson["video_id"] and not lesson["video_url"]:
+    if lesson["level"] == 3 and not has_vid:
         from urllib.parse import quote
         q = quote(f"{lesson['subject']} {lesson['title']} dars o'zbek tilida")
         kb.append([("🔎 Video darslarni qidirish", f"https://www.youtube.com/results?search_query={q}")])
     return text, ikb(*kb)
+
+
+async def ensure_video(lesson):
+    """Darsga video biriktirilmagan bo'lsa, YouTube'dan eng mos videoni topib saqlaydi (bir marta)."""
+    if not lesson or lesson["video_id"] or lesson["video_url"] or not YT_KEY:
+        return lesson
+    import aiohttp
+    title = lesson["title"].split(":", 1)[-1].strip()
+    extra = "so'zlar o'rganish" if lesson["title"].startswith(("Lug'at:", "So'zlashgich:")) else "dars"
+    q = f"{lesson['subject']} {title} {extra}"
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as ses:
+            async with ses.get("https://www.googleapis.com/youtube/v3/search", params={
+                    "part": "snippet", "type": "video", "maxResults": 1, "q": q, "key": YT_KEY, "safeSearch": "strict",
+                    "videoEmbeddable": "true", "videoDuration": "medium", "regionCode": "UZ", "relevanceLanguage": "uz"}) as r:
+                data = await r.json()
+        if r.status != 200:
+            logging.warning("YouTube xatosi: %s", str(data)[:150])
+            return lesson
+        items = data.get("items") or []
+        url = "https://www.youtube.com/watch?v=" + items[0]["id"]["videoId"] if items else "-"
+        run("UPDATE lessons SET video_url=? WHERE id=?", url, lesson["id"])
+        return get_lesson(lesson["id"])
+    except Exception as exc:  # noqa: BLE001
+        logging.warning("Video qidirishda xato: %s", exc)
+        return lesson
 
 
 @router.callback_query(F.data.startswith("vid:"))
@@ -307,7 +334,7 @@ def lessons_page(uid, sid, level, page):
         items = rows(q + "ORDER BY l.level, l.id", uid, uid, sid)
     pages = max(1, -(-len(items) // PAGE))
     page = min(max(page, 0), pages - 1)
-    kb = [[(("✅ " if i["done"] else "📖 " if i["op"] else "🔒 ") + ("" if level else f"[{SHORT[i['level']][:4]}] ") + i["title"][:48],
+    kb = [[(("✅ " if i["done"] else "📖 " if i["op"] else "🔒 ") + ("" if level else f"[{SHORT[i['level']][:4]}] ") + i["title"][:48].replace("Lug'at:", "🗣 Lug'at:").replace("So'zlashgich:", "💬 So'zlashgich:"),
             f"les:{i['id']}")]
           for i in items[page * PAGE:(page + 1) * PAGE]]
     nav = []
@@ -383,7 +410,7 @@ async def show_lesson(c: CallbackQuery):
                 reply_markup=ikb([("💳 Balansni to'ldirish", "bal")]))
             return
     await c.answer()
-    text, kb = lesson_view(lesson)
+    text, kb = lesson_view(await ensure_video(lesson))
     await c.message.answer(text, reply_markup=kb)
 
 
@@ -404,7 +431,7 @@ async def buy_lesson(c: CallbackQuery):
             return
         unlock(uid, lid, price)
     await c.answer("Ochildi ✅")
-    text, kb = lesson_view(lesson)
+    text, kb = lesson_view(await ensure_video(lesson))
     await c.message.answer(text, reply_markup=kb)
 
 
@@ -640,12 +667,6 @@ async def explain_lesson(c: CallbackQuery):
         await c.answer("Kuting, tayyorlanmoqda...")
         return
     cached = one("SELECT body FROM explain WHERE lesson_id=?", lid)
-    paid = uid != ADMIN_ID
-    if paid and not charge(uid, EXPLAIN_PRICE):
-        await c.answer()
-        await c.message.answer(f"Soddaroq tushuntirish: <b>{EXPLAIN_PRICE} so'm</b>. Balansingiz: {user['bal']} so'm — yetarli emas.",
-                               reply_markup=ikb([("💳 Balansni to'ldirish", "bal")]))
-        return
     await c.answer()
     BUSY.add(key)
     try:
@@ -666,9 +687,7 @@ async def explain_lesson(c: CallbackQuery):
         await c.message.answer("🤔 <b>Soddaroq tushuntirish</b>\n\n" + escape(text))
     except Exception as exc:  # noqa: BLE001
         logging.warning("Tushuntirish xatosi: %s", exc)
-        if paid:
-            refund(uid, EXPLAIN_PRICE)
-        await c.message.answer("❌ Tayyorlab bo'lmadi, pul balansga qaytarildi. Birozdan so'ng qayta urinib ko'ring.")
+        await c.message.answer("❌ Tayyorlab bo'lmadi. Birozdan so'ng qayta urinib ko'ring.")
     finally:
         BUSY.discard(key)
 
@@ -753,7 +772,7 @@ async def order_make(m: Message, state: FSMContext):
             await wait.delete()
         except TelegramAPIError:
             pass
-        text, kb = lesson_view(get_lesson(lid))
+        text, kb = lesson_view(await ensure_video(get_lesson(lid)))
         await m.answer(text, reply_markup=kb)
     except Exception as exc:  # noqa: BLE001
         logging.warning("Buyurtma xatosi: %s", exc)
@@ -981,6 +1000,64 @@ async def tutor_buy(c: CallbackQuery):
     await c.message.answer(f"✅ Sizda {TUTOR_PACK} ta savol bor. Savolingizni yozing yoki rasm yuboring.")
 
 
+# ---------- Suhbat mashqi (Ingliz va Rus tillari) ----------
+SCEN = {
+ "en": ("Ingliz tili", "English", [
+   ("Restoranda", "waiter in a restaurant", "Hello! Welcome to our restaurant. What would you like to order?", "Salom! Restoranimizga xush kelibsiz. Nima buyurtma qilasiz?"),
+   ("Do'konda", "shop assistant in a clothes shop", "Good afternoon! Can I help you find something?", "Xayrli kun! Biror narsa topishga yordam beraymi?"),
+   ("Aeroportda", "airport check-in officer", "Good morning. May I see your passport and ticket, please?", "Xayrli tong. Pasport va chiptangizni ko'rsatsangiz."),
+   ("Mehmonxonada", "hotel receptionist", "Welcome to our hotel. Do you have a reservation?", "Mehmonxonamizga xush kelibsiz. Bron qilganmisiz?"),
+   ("Tanishuv", "a friendly new classmate", "Hi! I'm Sam. I'm new here. What's your name?", "Salom! Men Semman. Bu yerda yangiman. Ismingiz nima?"),
+   ("Ish suhbati", "HR interviewer", "Good morning. Please, tell me a little about yourself.", "Xayrli tong. O'zingiz haqingizda qisqacha gapirib bering.")]),
+ "ru": ("Rus tili", "русский", [
+   ("Restoranda", "официант в ресторане", "Здравствуйте! Добро пожаловать. Что будете заказывать?", "Assalomu alaykum! Xush kelibsiz. Nima buyurtma qilasiz?"),
+   ("Do'konda", "продавец в магазине", "Добрый день! Вам что-нибудь подсказать?", "Xayrli kun! Biror narsani maslahat beraymi?"),
+   ("Aeroportda", "сотрудник регистрации в аэропорту", "Доброе утро. Ваш паспорт и билет, пожалуйста.", "Xayrli tong. Pasport va chiptangizni bering."),
+   ("Mehmonxonada", "администратор гостиницы", "Добро пожаловать в наш отель. Вы бронировали номер?", "Mehmonxonamizga xush kelibsiz. Xona bron qilganmisiz?"),
+   ("Tanishuv", "новый одноклассник", "Привет! Меня зовут Саша. А тебя как зовут?", "Salom! Mening ismim Sasha. Seniki nima?"),
+   ("Ish suhbati", "менеджер по персоналу", "Здравствуйте. Расскажите, пожалуйста, немного о себе.", "Assalomu alaykum. O'zingiz haqingizda qisqacha gapirib bering.")]),
+}
+
+
+@router.message(F.text == "🗣 Suhbat")
+async def talk_start(m: Message, state: FSMContext):
+    await state.clear()
+    save_user(m.from_user)
+    if not API_KEY:
+        await m.answer("Bu xizmat hozir ishlamaydi.")
+        return
+    await m.answer("🗣 <b>Suhbat mashqi</b>: tilni jonli gaplashib o'rganing. Men rolga kirib suhbatlashaman, xatolaringizni tuzataman, "
+                   f"o'zbekcha tarjimasini beraman. Har javob 1 ta Ustoz savoli hisobidan ({TUTOR_PACK} ta = {TUTOR_PRICE} so'm).\n\nQaysi til?",
+                   reply_markup=ikb([("🇬🇧 Ingliz tili", "cv:en"), ("🇷🇺 Rus tili", "cv:ru")]))
+
+
+@router.callback_query(F.data.startswith("cv:"))
+async def talk_lang(c: CallbackQuery):
+    lang = c.data.split(":")[1]
+    await c.answer()
+    await c.message.answer("Vaziyatni tanlang:", reply_markup=ikb(
+        *[[(sc[0], f"cs:{lang}:{i}")] for i, sc in enumerate(SCEN[lang][2])]))
+
+
+@router.callback_query(F.data.startswith("cs:"))
+async def talk_scene(c: CallbackQuery, state: FSMContext):
+    _, lang, i = c.data.split(":")
+    name, lname, scenes = SCEN[lang]
+    title, role, opener, tr = scenes[int(i)]
+    user = save_user(c.from_user)
+    sysmsg = (f"Sen {lname} tili bo'yicha suhbat sherigisan. Vaziyat: «{title}». Sening rolling: {role}. "
+              f"Suhbatni sen boshlagansan, birinchi gapingiz: «{opener}». O'quvchi o'zbek, tilni endi o'rganmoqda: oddiy, qisqa gaplar ishlat. "
+              "Har javobing aynan shu tuzilishda bo'lsin: 1) rolingdagi qisqa javob (1-2 gap) o'sha tilda; 2) keyingi qatorda '🇺🇿' belgisi bilan o'zbekcha tarjimasi; "
+              "3) agar o'quvchi xato yozgan bo'lsa, yangi qatorda '✏️ Tuzatish:' bilan to'g'ri variantni va 1 gaplik izohni o'zbekcha yoz (xato bo'lmasa bu qatorni yozma). "
+              "Rolingdan chiqma, mavzudan chetga o'tma. Markdown belgilari ishlatma.")
+    await state.set_state(Tutor.chat)
+    await state.set_data({"h": [], "sys": sysmsg})
+    await c.answer()
+    left = "cheksiz" if c.from_user.id == ADMIN_ID else f"{user['tq'] or 0} ta"
+    await c.message.answer(f"🗣 <b>{title}</b> ({lname}). Qolgan savollar: {left}.\nBoshladik:\n\n{escape(opener)}\n🇺🇿 <i>{escape(tr)}</i>\n\n"
+                           "Javobingizni shu tilda yozing. Chiqish: pastdagi istalgan tugma.")
+
+
 @router.message(Tutor.chat, (F.text & ~F.text.in_(MENU_TEXTS) & ~F.text.startswith("/")) | F.photo)
 async def tutor_ask(m: Message, state: FSMContext):
     import base64
@@ -1009,7 +1086,8 @@ async def tutor_ask(m: Message, state: FSMContext):
         h = (await state.get_data()).get("h", [])[-6:]
         msgs = h + [{"role": "user", "content": content}]
         await m.bot.send_chat_action(m.chat.id, "typing")
-        ans = (await ai_chat(TUTOR_SYS.format(lvl=grade_label(user) if user["level"] else "maktab"), msgs)).strip()[:3800]
+        sysmsg = (await state.get_data()).get("sys") or TUTOR_SYS.format(lvl=grade_label(user) if user["level"] else "maktab")
+        ans = (await ai_chat(sysmsg, msgs)).strip()[:3800]
         if paid:
             run("UPDATE users SET tq=MAX(0,COALESCE(tq,0)-1) WHERE id=?", uid)
         h += [{"role": "user", "content": q or "(rasm)"}, {"role": "assistant", "content": ans}]
@@ -1350,6 +1428,91 @@ LEVEL_DESC = {1: "boshlang'ich sinf (1-4) o'quvchilari (juda sodda, qisqa gaplar
               3: "abituriyentlar (OTM kirish imtihoni, DTM): chuqur, aniq va qiyin darajada"}
 
 
+# ---------- Til o'rganish: lug'at va so'zlashgich ----------
+WS_PREFIX = ("Lug'at:", "So'zlashgich:")
+
+
+async def make_wordset(subject, level, title):
+    """Lug'at yoki so'zlashgich to'plami. Savollar kod bilan tuziladi (xatosiz)."""
+    kind, topic = [x.strip() for x in title.split(":", 1)]
+    lang = "ingliz" if subject == "Ingliz tili" else "rus"
+    n = {1: 12, 2: 20, 3: 20}[level] if kind == "Lug'at" else {1: 10, 2: 16, 3: 16}[level]
+    lvl = {1: "boshlang'ich (A0-A1)", 2: "A1-B1", 3: "B1-B2, imtihon (IELTS/DTM) darajasi"}[level]
+    if kind == "Lug'at":
+        spec = (f"{n} ta eng foydali so'z. Har biri: \"w\" ({lang} tilida so'z, rus tilida kerak bo'lsa asosiy shaklda), "
+                "\"tr\" (o'zbekcha tarjima, 1-3 so'z), \"ts\" (o'zbek lotin harflarida o'qilishi), "
+                "\"ex\" (shu so'z qatnashgan qisqa misol gap), \"et\" (misolning o'zbekcha tarjimasi).")
+        shape = '{"items":[{"w":"","tr":"","ts":"","ex":"","et":""}],"tip":"qiziqarli eslab qolish yo\'li yoki fakt (1-2 gap)"}'
+    else:
+        spec = (f"{n} ta eng ko'p kerak bo'ladigan jonli so'zlashuv iborasi (to'liq gap). Har biri: \"w\" ({lang} tilida ibora), "
+                "\"tr\" (tabiiy o'zbekcha tarjima), \"ts\" (o'zbek lotin harflarida o'qilishi).")
+        shape = '{"items":[{"w":"","tr":"","ts":""}],"tip":"madaniy maslahat yoki odob qoidasi (1-2 gap)"}'
+    prompt = (f"{subject} o'rganayotgan o'zbek tilida so'zlashuvchi o'quvchi uchun to'plam tuz. Mavzu: {topic}. Daraja: {lvl}.\n{spec}\n"
+              "Imlo va tarjima aniq bo'lsin, uydirma so'z yozma. Hamma so'z/iboralar bir-biridan farq qilsin.\n"
+              f"Faqat JSON: {shape}")
+    txt = await ai_call(prompt, 3500)
+    j = json.loads(txt[txt.index("{"):txt.rindex("}") + 1])
+    items = []
+    for it in j["items"]:
+        w, tr = str(it.get("w", "")).strip(), str(it.get("tr", "")).strip()
+        if w and tr and len(w) <= 80 and len(tr) <= 80:
+            items.append({"w": w, "tr": tr, "ts": str(it.get("ts", "")).strip()[:80],
+                          "ex": str(it.get("ex", "")).strip()[:160], "et": str(it.get("et", "")).strip()[:160]})
+    if len(items) < 8 or len({i["w"].lower() for i in items}) < len(items) - 1:
+        raise ValueError("To'plam to'liq chiqmadi")
+    head = "🗣 So'zlar" if kind == "Lug'at" else "💬 Iboralar"
+    lines = [f"{head}: <b>{escape(topic)}</b>\n"]
+    for k, it in enumerate(items, 1):
+        ts = f" [{escape(it['ts'])}]" if it["ts"] else ""
+        lines.append(f"{k}. <b>{escape(it['w'])}</b>{ts} — {escape(it['tr'])}")
+        if it["ex"]:
+            lines.append(f"    ▫️ {escape(it['ex'])}" + (f" — <i>{escape(it['et'])}</i>" if it["et"] else ""))
+    if j.get("tip"):
+        lines.append(f"\n💡 {escape(str(j['tip']).strip()[:300])}")
+    body = "\n".join(lines)
+    qs = wordset_questions(items, kind == "Lug'at")
+    return body, qs, []
+
+
+def wordset_questions(items, with_cloze):
+    """Savol turlari: so'z -> tarjima, tarjima -> so'z, bo'sh joyni to'ldirish. To'g'ri javob birinchi."""
+    import random
+    qs = []
+    order = items[:]
+    random.shuffle(order)
+    for k, it in enumerate(order[:10]):
+        others = [o for o in items if o is not it]
+        kind = k % 3 if with_cloze else k % 2
+        if kind == 0:
+            pool = [o["tr"] for o in others if o["tr"].lower() != it["tr"].lower()]
+            text, right = f"«{it['w']}» — o'zbekcha tarjimasi qaysi?", it["tr"]
+        elif kind == 1:
+            pool = [o["w"] for o in others if o["w"].lower() != it["w"].lower()]
+            text, right = f"«{it['tr']}» — qaysi variant to'g'ri tarjima?", it["w"]
+        else:
+            ex = it["ex"]
+            pos = ex.lower().find(it["w"].lower())
+            if not ex or pos < 0:
+                pool = [o["tr"] for o in others if o["tr"].lower() != it["tr"].lower()]
+                text, right = f"«{it['w']}» — o'zbekcha tarjimasi qaysi?", it["tr"]
+            else:
+                text = "Bo'sh joyni to'ldiring:\n" + ex[:pos] + "_____" + ex[pos + len(it["w"]):]
+                if it["et"]:
+                    text += f"\n({it['et']})"
+                pool = [o["w"] for o in others if o["w"].lower() != it["w"].lower()]
+                right = ex[pos:pos + len(it["w"])]
+        random.shuffle(pool)
+        wrong = []
+        for p in pool:
+            if p.lower() != right.lower() and p.lower() not in [w.lower() for w in wrong]:
+                wrong.append(p)
+            if len(wrong) == 3:
+                break
+        if len(wrong) >= 2:
+            qs.append([text[:300], [right] + wrong, f"{it['w']} = {it['tr']}"])
+    return qs
+
+
 SPEC = {1: ("matn 600-1100 belgi, juda sodda", 6, 0, 2500),
         2: ("matn 1000-1700 belgi: tushuntirish, 1-2 misol, 'Eslab qoling' bandi", 8, 3, 4500),
         3: ("matn 2000-2800 belgi, CHUQUR: aniq ta'rif va formulalar/qoidalar, 2 ta qadamma-qadam yechilgan namunaviy masala yoki tahlil, "
@@ -1529,7 +1692,8 @@ async def adm_plan_run(c: CallbackQuery):
         async with sem:
             for attempt in range(3):
                 try:
-                    save_lesson(sid, level, topic, *(await make_lesson(sname, level, topic)))
+                    fn = make_wordset if topic.startswith(WS_PREFIX) else make_lesson
+                    save_lesson(sid, level, topic, *(await fn(sname, level, topic)))
                     stat["ok"] += 1
                     break
                 except Exception as exc:  # noqa: BLE001
