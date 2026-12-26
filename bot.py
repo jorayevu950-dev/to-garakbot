@@ -33,7 +33,8 @@ DB_PATH = os.getenv("DB_PATH", str(BASE / "togarak.db"))
 # Hammasi pullik. Dars narxi darajaga qarab (so'm):
 PRICES = {1: int(os.getenv("NARX_BOSHLANGICH", "5000").strip() or 5000),
           2: int(os.getenv("NARX_ORTA", "7000").strip() or 7000),
-          3: int(os.getenv("NARX_ABITURIYENT", "10000").strip() or 10000)}
+          3: int(os.getenv("NARX_ABITURIYENT", "10000").strip() or 10000),
+          4: int(os.getenv("NARX_TIL", "15000").strip() or 15000)}
 CARD = os.getenv("KARTA", "").strip()
 CARD_OWNER = os.getenv("KARTA_EGASI", "").strip()
 API_KEY = os.getenv("ANTHROPIC_API_KEY", "").strip()
@@ -47,8 +48,21 @@ TUTOR_PRICE = int(os.getenv("USTOZ_PAKET_NARX", "5000").strip() or 5000)  # pake
 BUSY = set()
 
 TZ = timezone(timedelta(hours=5))  # O'zbekiston vaqti
-LEVELS = {1: "Boshlang'ich (1-4-sinf)", 2: "O'rta maxsus (5-11-sinf)", 3: "Abituriyent"}
-SHORT = {1: "Boshlang'ich", 2: "O'rta maxsus", 3: "Abituriyent"}
+LEVELS = {1: "Boshlang'ich (1-4-sinf)", 2: "O'rta maxsus (5-11-sinf)", 3: "Abituriyent", 4: "Til kursi"}
+SHORT = {1: "Boshlang'ich", 2: "O'rta maxsus", 3: "Abituriyent", 4: "Til kursi"}
+LANG_OF = {"Ingliz tili": "ingliz", "Rus tili": "rus"}
+LANG_NOTE = {"xitoy": "Xitoy so'zlarini soddalashtirilgan iyeroglifda yoz, o'qilishini pinyin (ohang belgilari bilan) va o'zbekcha ko'rinishda ber.",
+             "koreys": "Koreys so'zlarini Hangul'da yoz, o'qilishini romanizatsiya va o'zbekcha ko'rinishda ber.",
+             "arab": "Arabcha so'zlarni harakatlar bilan yoz, o'qilishini transliteratsiya va o'zbekcha ko'rinishda ber.",
+             "rus": "Rus so'zlarida urg'u o'rnini ko'rsat.",
+             "tojik": "Tojikcha so'zlarni kirill yozuvida yoz.", "qozoq": "Qozoqcha so'zlarni kirill yozuvida yoz.",
+             "turkman": "Turkmancha so'zlarni lotin yozuvida yoz.", "turk": "Turkcha so'zlarni lotin yozuvida yoz."}
+TIL_SUBJECTS = []
+
+
+def lang_flag(name):
+    return {"ingliz": "🇬🇧", "rus": "🇷🇺", "turk": "🇹🇷", "turkman": "🇹🇲", "tojik": "🇹🇯", "qozoq": "🇰🇿", "koreys": "🇰🇷",
+            "xitoy": "🇨🇳", "arab": "🇸🇦"}.get(LANG_OF.get(name, ""), "🌍")
 
 
 def price_of(level):
@@ -115,15 +129,22 @@ def init_db():
     """)
     for tbl, col in (("users", "streak INT DEFAULT 0"), ("users", "last_day TEXT"), ("users", "bal INT DEFAULT 0"),
                      ("users", "grade INT"), ("users", "tq INT DEFAULT 0"),
-                     ("lessons", "video_id TEXT"), ("lessons", "video_url TEXT")):
+                     ("lessons", "video_id TEXT"), ("lessons", "video_url TEXT"),
+                     ("subjects", "kind TEXT DEFAULT 'maktab'")):
         try:
             db.execute(f"ALTER TABLE {tbl} ADD COLUMN {col}")
             db.commit()
         except sqlite3.OperationalError:
             pass
+    from mavzular import TIL_LANGS
+    LANG_OF.update(TIL_LANGS)
+    TIL_SUBJECTS[:] = list(TIL_LANGS)
     with db:
         for name in SUBJECTS:
             db.execute("INSERT OR IGNORE INTO subjects(name) VALUES(?)", (name,))
+        for name in TIL_SUBJECTS:
+            db.execute("INSERT OR IGNORE INTO subjects(name) VALUES(?)", (name,))
+            db.execute("UPDATE subjects SET kind='til' WHERE name=?", (name,))
     # Eski qisqa namuna darslar endi kerak emas: o'chiramiz (sotib olinganlari qoladi)
     if not one("SELECT 1 FROM meta WHERE k='seed_clean'"):
         p = BASE / "darslar.json"
@@ -194,10 +215,11 @@ GRADE_ASK = "Sinfingizni tanlang (keyin profilda o'zgartirish mumkin):"
 
 
 MENU = ReplyKeyboardMarkup(resize_keyboard=True, keyboard=[
-    [KeyboardButton(text="📚 Fanlar"), KeyboardButton(text="🧑‍🏫 Ustoz")],
+    [KeyboardButton(text="📚 Fanlar"), KeyboardButton(text="🌍 Til o'rganish")],
+    [KeyboardButton(text="🧑‍🏫 Ustoz"), KeyboardButton(text="🗣 Suhbat")],
     [KeyboardButton(text="✍️ Mavzu buyurtma"), KeyboardButton(text="🔁 Xatolarim")],
     [KeyboardButton(text="🏆 Reyting"), KeyboardButton(text="👤 Profil")],
-    [KeyboardButton(text="💳 Balans"), KeyboardButton(text="🗣 Suhbat")]])
+    [KeyboardButton(text="💳 Balans")]])
 MENU_TEXTS = {b.text for row in MENU.keyboard for b in row} | {"⚙️ Admin"}
 
 
@@ -322,11 +344,11 @@ async def show_subjects(m: Message, state: FSMContext):
         return
     if admin_view:
         subs = rows("SELECT s.id, s.name, COUNT(l.id) n FROM subjects s LEFT JOIN lessons l "
-                    "ON l.subject_id=s.id GROUP BY s.id ORDER BY s.id")
+                    "ON l.subject_id=s.id WHERE COALESCE(s.kind,'maktab')!='til' GROUP BY s.id ORDER BY s.id")
         head = "Fanni tanlang (admin: hamma darajalar):"
     else:
         subs = rows("SELECT s.id, s.name, COUNT(l.id) n FROM subjects s LEFT JOIN lessons l "
-                    "ON l.subject_id=s.id AND l.level=? GROUP BY s.id ORDER BY n=0, s.id", user["level"])
+                    "ON l.subject_id=s.id AND l.level=? WHERE COALESCE(s.kind,'maktab')!='til' GROUP BY s.id ORDER BY n=0, s.id", user["level"])
         head = f"Fanni tanlang ({grade_label(user)}):"
     if not admin_view:
         subs = [x for x in subs if x["n"]]
@@ -357,9 +379,9 @@ def lessons_page(uid, sid, level, page):
           for i in items[page * PAGE:(page + 1) * PAGE]]
     nav = []
     if page > 0:
-        nav.append(("◀️", f"lp:{sid}:{page - 1}"))
+        nav.append(("◀️", f"lp:{sid}:{page - 1}:{level or 0}"))
     if page < pages - 1:
-        nav.append(("▶️", f"lp:{sid}:{page + 1}"))
+        nav.append(("▶️", f"lp:{sid}:{page + 1}:{level or 0}"))
     if nav:
         kb.append(nav)
     return items, ikb(*kb), page, pages
@@ -382,8 +404,11 @@ async def show_lessons(c: CallbackQuery):
 @router.callback_query(F.data.startswith("lp:"))
 async def lessons_nav(c: CallbackQuery):
     user = save_user(c.from_user)
-    _, sid, page = c.data.split(":")
-    lv = user["level"] if c.from_user.id != ADMIN_ID else None
+    parts = c.data.split(":")
+    sid, page = parts[1], parts[2]
+    lv = int(parts[3]) if len(parts) > 3 else 0
+    if not lv:
+        lv = user["level"] if c.from_user.id != ADMIN_ID else None
     items, kb, _, _ = lessons_page(user["id"], int(sid), lv, int(page))
     await c.answer()
     try:
@@ -629,6 +654,34 @@ def touch_streak(uid):
     return st, False
 
 
+# ---------- Til o'rganish (alohida bo'lim) ----------
+@router.message(F.text == "🌍 Til o'rganish")
+async def til_menu(m: Message, state: FSMContext):
+    await state.clear()
+    save_user(m.from_user)
+    subs = rows("SELECT s.id, s.name, COUNT(l.id) n FROM subjects s LEFT JOIN lessons l ON l.subject_id=s.id AND l.level=4 "
+                "WHERE s.kind='til' GROUP BY s.id ORDER BY s.id")
+    if m.from_user.id != ADMIN_ID:
+        subs = [x for x in subs if x["n"]]
+    if not subs:
+        await m.answer("🌍 Til kurslari tayyorlanmoqda. Tez orada paydo bo'ladi.")
+        return
+    await m.answer("🌍 <b>Til o'rganish</b>: noldan boshlab so'zlashishgacha. Har bir kursda darslar, lug'at, tayyor iboralar va testlar bor.\n"
+                   f"Har bir dars: <b>{PRICES[4]} so'm</b>.\n\nQaysi tilni o'rganasiz?",
+                   reply_markup=ikb(*[[(f"{lang_flag(x['name'])} {x['name'].replace(' kursi', '')} ({x['n']} dars)", f"tl:{x['id']}")] for x in subs]))
+
+
+@router.callback_query(F.data.startswith("tl:"))
+async def til_lessons(c: CallbackQuery):
+    user = save_user(c.from_user)
+    items, kb, _, _ = lessons_page(user["id"], int(c.data.split(":")[1]), 4, 0)
+    if not items:
+        await c.answer("Bu kursda darslar tayyorlanmoqda.", show_alert=True)
+        return
+    await c.answer()
+    await c.message.answer(f"Darsni tanlang (📖 ochilgan, 🔒 yangi — {PRICES[4]} so'm). Tartib bilan o'tish tavsiya etiladi:", reply_markup=kb)
+
+
 # ---------- Xatolar daftari ----------
 @router.message(F.text == "🔁 Xatolarim")
 async def my_wrong(m: Message, state: FSMContext):
@@ -693,7 +746,7 @@ async def explain_lesson(c: CallbackQuery):
         else:
             wait = await c.message.answer("⏳ Soddaroq qilib tushuntirilmoqda...")
             text = (await ai_call(
-                f"Fan: {lesson['subject']}. Auditoriya: {LEVEL_DESC[lesson['level']]}.\nQuyidagi dars matnini o'quvchi tushunmadi. "
+                SIZ + f"Fan: {lesson['subject']}. Auditoriya: {LEVEL_DESC[lesson['level']]}.\nQuyidagi dars matnini o'quvchi tushunmadi. "
                 "Uni o'zbek tilida (lotin yozuvi) ancha SODDA qilib, qadam-baqadam, boshqa hayotiy misol bilan qayta tushuntir. "
                 "Oxirida 2 qatorli xulosa yoz. Markdown belgilari (*, #) ishlatma. 1200 belgidan oshmasin.\n\n"
                 f"Mavzu: {lesson['title']}\n{lesson['body']}", 1200)).strip()[:3500]
@@ -727,7 +780,7 @@ async def order_start(m: Message, state: FSMContext):
         return
     await m.answer(f"✍️ Kerakli mavzu bo'yicha dars va test tuzib beramiz.\nNarxi: <b>{ORDER_PRICE} so'm</b>. "
                    f"Balansingiz: {user['bal']} so'm.\n\nQaysi fandan?",
-                   reply_markup=ikb(*[[(s["name"], f"ord:{s['id']}")] for s in rows("SELECT * FROM subjects ORDER BY id")]))
+                   reply_markup=ikb(*[[(s["name"], f"ord:{s['id']}")] for s in rows("SELECT * FROM subjects WHERE COALESCE(kind,'maktab')!='til' ORDER BY id")]))
 
 
 @router.callback_query(F.data.startswith("ord:"))
@@ -961,7 +1014,9 @@ class Tutor(StatesGroup):
     chat = State()
 
 
-TUTOR_SYS = ("Sen «Ustoz» — maktab o'quvchilari va abituriyentlar uchun o'quv yordamchisan. O'quvchi darajasi: {lvl}. "
+SIZ = ("Foydalanuvchiga HAR DOIM hurmat bilan «siz» deb murojaat qil (hech qachon «sen», «sening», «senga» dema); "
+       "o'zbekcha javoblaringda «siz»ning hurmatli shaklidan foydalan. ")
+TUTOR_SYS = (SIZ + "Sen «Ustoz» — maktab o'quvchilari va abituriyentlar uchun o'quv yordamchisan. O'quvchi darajasi: {lvl}. "
              "Faqat o'quv fanlari (matematika, fizika, kimyo, biologiya, ona tili, chet tillari, tarix, geografiya, informatika) bo'yicha savollarga javob ber; "
              "boshqa mavzularda muloyimlik bilan rad et va o'quv savoli so'rashni taklif qil. "
              "O'quvchi qaysi tilda yozsa, shu tilda javob ber (asosan o'zbek lotin). Masalani faqat javob bilan emas, qadam-baqadam tushuntir. "
@@ -1032,7 +1087,7 @@ SCEN = {
    ("Do'konda", "продавец в магазине", "Добрый день! Вам что-нибудь подсказать?", "Xayrli kun! Biror narsani maslahat beraymi?"),
    ("Aeroportda", "сотрудник регистрации в аэропорту", "Доброе утро. Ваш паспорт и билет, пожалуйста.", "Xayrli tong. Pasport va chiptangizni bering."),
    ("Mehmonxonada", "администратор гостиницы", "Добро пожаловать в наш отель. Вы бронировали номер?", "Mehmonxonamizga xush kelibsiz. Xona bron qilganmisiz?"),
-   ("Tanishuv", "новый одноклассник", "Привет! Меня зовут Саша. А тебя как зовут?", "Salom! Mening ismim Sasha. Seniki nima?"),
+   ("Tanishuv", "новый одноклассник", "Привет! Меня зовут Саша. А тебя как зовут?", "Salom! Mening ismim Sasha. Sizning ismingiz nima?"),
    ("Ish suhbati", "менеджер по персоналу", "Здравствуйте. Расскажите, пожалуйста, немного о себе.", "Assalomu alaykum. O'zingiz haqingizda qisqacha gapirib bering.")]),
 }
 
@@ -1063,10 +1118,11 @@ async def talk_scene(c: CallbackQuery, state: FSMContext):
     name, lname, scenes = SCEN[lang]
     title, role, opener, tr = scenes[int(i)]
     user = save_user(c.from_user)
-    sysmsg = (f"Sen {lname} tili bo'yicha suhbat sherigisan. Vaziyat: «{title}». Sening rolling: {role}. "
+    sysmsg = (SIZ + f"Sen {lname} tili bo'yicha suhbat sherigisan. Vaziyat: «{title}». Sening rolling: {role}. "
               f"Suhbatni sen boshlagansan, birinchi gapingiz: «{opener}». O'quvchi o'zbek, tilni endi o'rganmoqda: oddiy, qisqa gaplar ishlat. "
               "Har javobing aynan shu tuzilishda bo'lsin: 1) rolingdagi qisqa javob (1-2 gap) o'sha tilda; 2) keyingi qatorda '🇺🇿' belgisi bilan o'zbekcha tarjimasi; "
               "3) agar o'quvchi xato yozgan bo'lsa, yangi qatorda '✏️ Tuzatish:' bilan to'g'ri variantni va 1 gaplik izohni o'zbekcha yoz (xato bo'lmasa bu qatorni yozma). "
+              "O'quvchi o'zbekcha yozsa ham rolingdan chiqma: o'sha rolda {lname} tilida javob ber va 🇺🇿 tarjimasini qo'sh. "
               "Rolingdan chiqma, mavzudan chetga o'tma. Markdown belgilari ishlatma.")
     await state.set_state(Tutor.chat)
     await state.set_data({"h": [], "sys": sysmsg})
@@ -1441,7 +1497,8 @@ class Auto(StatesGroup):
     topics = State()
 
 
-LEVEL_DESC = {1: "boshlang'ich sinf (1-4) o'quvchilari (juda sodda, qisqa gaplar)",
+LEVEL_DESC = {4: "o'zbek tilida so'zlashuvchi, bu chet tilini noldan o'rganayotgan o'quvchilar va kattalar (A1-A2, juda sodda)",
+              1: "boshlang'ich sinf (1-4) o'quvchilari (juda sodda, qisqa gaplar)",
               2: "o'rta maxsus ta'lim (5-11-sinf) o'quvchilari",
               3: "abituriyentlar (OTM kirish imtihoni, DTM): chuqur, aniq va qiyin darajada"}
 
@@ -1453,9 +1510,10 @@ WS_PREFIX = ("Lug'at:", "So'zlashgich:")
 async def make_wordset(subject, level, title):
     """Lug'at yoki so'zlashgich to'plami. Savollar kod bilan tuziladi (xatosiz)."""
     kind, topic = [x.strip() for x in title.split(":", 1)]
-    lang = "ingliz" if subject == "Ingliz tili" else "rus"
-    n = {1: 12, 2: 20, 3: 20}[level] if kind == "Lug'at" else {1: 10, 2: 16, 3: 16}[level]
-    lvl = {1: "boshlang'ich (A0-A1)", 2: "A1-B1", 3: "B1-B2, imtihon (IELTS/DTM) darajasi"}[level]
+    lang = LANG_OF.get(subject, "ingliz")
+    n = {1: 12, 2: 20, 3: 20, 4: 20}[level] if kind == "Lug'at" else {1: 10, 2: 16, 3: 16, 4: 16}[level]
+    lvl = {1: "boshlang'ich (A0-A1)", 2: "A1-B1", 3: "B1-B2, imtihon (IELTS/DTM) darajasi", 4: "noldan (A1-A2)"}[level]
+    note = LANG_NOTE.get(lang, "")
     if kind == "Lug'at":
         spec = (f"{n} ta eng foydali so'z. Har biri: \"w\" ({lang} tilida so'z, rus tilida kerak bo'lsa asosiy shaklda), "
                 "\"tr\" (o'zbekcha tarjima, 1-3 so'z), \"ts\" (o'zbek lotin harflarida o'qilishi), "
@@ -1465,7 +1523,7 @@ async def make_wordset(subject, level, title):
         spec = (f"{n} ta eng ko'p kerak bo'ladigan jonli so'zlashuv iborasi (to'liq gap). Har biri: \"w\" ({lang} tilida ibora), "
                 "\"tr\" (tabiiy o'zbekcha tarjima), \"ts\" (o'zbek lotin harflarida o'qilishi).")
         shape = '{"items":[{"w":"","tr":"","ts":""}],"tip":"madaniy maslahat yoki odob qoidasi (1-2 gap)"}'
-    prompt = (f"{subject} o'rganayotgan o'zbek tilida so'zlashuvchi o'quvchi uchun to'plam tuz. Mavzu: {topic}. Daraja: {lvl}.\n{spec}\n"
+    prompt = (SIZ + f"{lang} tilini o'rganayotgan o'zbek tilida so'zlashuvchi o'quvchi uchun to'plam tuz. Mavzu: {topic}. Daraja: {lvl}.\n{spec} {note}\n"
               "Imlo va tarjima aniq bo'lsin, uydirma so'z yozma. Hamma so'z/iboralar bir-biridan farq qilsin.\n"
               f"Faqat JSON: {shape}")
     txt = await ai_call(prompt, 3500)
@@ -1531,7 +1589,7 @@ def wordset_questions(items, with_cloze):
     return qs
 
 
-SPEC = {1: ("matn 600-1100 belgi, juda sodda", 6, 0, 2500),
+SPEC = {4: ("matn 1200-2000 belgi: mavzu tushuntirishi o'zbekcha, har qoida uchun 3-5 misol", 8, 3, 5500), 1: ("matn 600-1100 belgi, juda sodda", 6, 0, 2500),
         2: ("matn 1000-1700 belgi: tushuntirish, 1-2 misol, 'Eslab qoling' bandi", 8, 3, 4500),
         3: ("matn 2000-2800 belgi, CHUQUR: aniq ta'rif va formulalar/qoidalar, 2 ta qadamma-qadam yechilgan namunaviy masala yoki tahlil, "
             "tipik xatolar, DTM/kirish imtihoni savol turlari va maslahatlar", 10, 5, 7000)}
@@ -1547,7 +1605,12 @@ async def make_lesson(subject, level, topic):
                    "'j' FAQAT bitta son yoki bitta qisqa so'z/sana/atama bo'lsin (birliksiz, bir nechta javob va izohsiz), "
                    "shunda bot uni avtomatik tekshira oladi. Har masalani ikki usul bilan yechib, javobi to'g'riligiga ishonch hosil qil. "
                    "Bir nechta to'g'ri javob bo'lishi mumkin bo'lgan, noaniq yoki ochiq savol yozma.\n")
-    prompt = (f"Fan: {subject}. Auditoriya: {LEVEL_DESC[level]}. Mavzu: {topic}.\n"
+    lang = LANG_OF.get(subject)
+    til = ""
+    if level == 4:
+        til = (f"Bu {lang} tili kursi (noldan, A1-A2). Tushuntirish o'zbekcha; HAR BIR misolni {lang} tilida, yoniga [o'zbekcha o'qilishi] va tarjimasini yoz. "
+               f"{LANG_NOTE.get(lang, '')} Vazifa javoblari o'zbek yoki lotin harflarida (tarjima yoki raqam) bo'lsin, chet yozuvida yozishni talab qilma.\n")
+    prompt = (SIZ + f"Fan: {subject}. Auditoriya: {LEVEL_DESC[level]}. Mavzu: {topic}.\n" + til +
               "O'zbek tilida (lotin yozuvi) dars tuz. Agar bu chet tili yoki rus tili fani bo'lsa, tushuntirishni o'zbekcha yoz, "
               "misollar va qoidalarni esa o'sha tilda (tarjimasi bilan) keltir. Davlat o'quv dasturiga mos bo'lsin.\n"
               f"1) 'matn': {spec}. Markdown belgilari (*, #) ishlatma; formulalarni oddiy matnda yoz (x², √, ×).\n"
@@ -1647,16 +1710,16 @@ async def adm_auto_run(m: Message, state: FSMContext):
 # ----- o'quv reja bo'yicha ommaviy dars tuzish
 def plan_missing(sname, level):
     """Rejadagi, lekin bazada hali yo'q mavzular."""
-    from mavzular import REJA
+    from mavzular import REJA, TIL_REJA
     sub = one("SELECT id FROM subjects WHERE name=?", sname)
-    topics = REJA.get(sname, {}).get(level, [])
+    topics = (REJA.get(sname) or TIL_REJA.get(sname) or {}).get(level, [])
     have = {r["t"] for r in rows("SELECT lower(title) t FROM lessons WHERE subject_id=? AND level=?", sub["id"], level)} if sub else set()
     return sub, [t for t in topics if t[:60].lower() not in have]
 
 
 @admin.callback_query(F.data == "adm:plan")
 async def adm_plan(c: CallbackQuery):
-    from mavzular import REJA
+    from mavzular import REJA, TIL_REJA
     await c.answer()
     if not API_KEY:
         await c.message.answer("ANTHROPIC_API_KEY Railway Variables'ga qo'yilmagan.")
@@ -1665,6 +1728,8 @@ async def adm_plan(c: CallbackQuery):
     for sname in REJA:
         miss = sum(len(plan_missing(sname, lv)[1]) for lv in (1, 2, 3))
         kb.append([(f"{sname} — yo'q: {miss} ta", f"adm:pl:{sname}")])
+    for sname in TIL_REJA:
+        kb.append([(f"🌍 {sname} — yo'q: {len(plan_missing(sname, 4)[1])} ta", f"adm:pg:4:{sname}")])
     await c.message.answer("📚 O'quv reja bo'yicha darslar. Qaysi fan?", reply_markup=ikb(*kb))
 
 
@@ -1683,7 +1748,7 @@ async def adm_plan_confirm(c: CallbackQuery):
     _, _, lv, sname = c.data.split(":", 3)
     levels = (1, 2, 3) if lv == "0" else (int(lv),)
     todo = sum(len(plan_missing(sname, l)[1]) for l in levels)
-    est = sum(len(plan_missing(sname, l)[1]) * {1: 0.008, 2: 0.015, 3: 0.04}[l] for l in levels)
+    est = sum(len(plan_missing(sname, l)[1]) * {1: 0.008, 2: 0.015, 3: 0.04, 4: 0.02}[l] for l in levels)
     if not todo:
         await c.message.answer("Bu bo'limda hamma mavzu allaqachon bor ✅")
         return

@@ -70,3 +70,10 @@ Abituriyent darslari chuqur, 10 ta qiyin test va 5 ta vazifa (javobni bot tekshi
 ## Video avtomatik topish (ixtiyoriy)
 `YOUTUBE_API_KEY` (Google Cloud - YouTube Data API v3, bepul kvota) qo'ysangiz, dars ochilganda mos video topilib biriktiriladi
 (har dars uchun bir marta). Admin istasa o'z videosini «🎬 Video qo'shish» orqali almashtiradi.
+
+## Til o'rganish (alohida bo'lim)
+Menyuda «🌍 Til o'rganish»: Ingliz, Rus, Turk, Turkman, Tojik, Qozoq, Koreys, Xitoy, Arab tillari. Har til 17 ta dars/to'plam
+(alifbo va talaffuz, salomlashish, sonlar, fe'llar, lug'at, tayyor iboralar). Har bir dars `NARX_TIL=15000` so'm.
+Tuzish: /admin - 📚 Reja bo'yicha darslar - 🌍 ... kursi.
+
+Bot foydalanuvchiga doim «siz» deb murojaat qiladi.

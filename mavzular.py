@@ -78,3 +78,20 @@ LANG_EXTRA = {
 for _f, _d in LANG_EXTRA.items():
     for _lv, _t in _d.items():
         REJA[_f][_lv] = REJA[_f][_lv] + _t
+
+
+# ---- Til kurslari (alohida bo'lim: 🌍 Til o'rganish). Daraja 4.
+TIL_LANGS = {"Ingliz tili kursi": "ingliz", "Rus tili kursi": "rus", "Turk tili kursi": "turk", "Turkman tili kursi": "turkman",
+             "Tojik tili kursi": "tojik", "Qozoq tili kursi": "qozoq", "Koreys tili kursi": "koreys", "Xitoy tili kursi": "xitoy",
+             "Arab tili kursi": "arab"}
+_SCRIPT = {"ingliz": "Alifbo va talaffuz qoidalari", "rus": "Kirill alifbosi va o'qish qoidalari", "turk": "Turk alifbosi va talaffuz",
+           "turkman": "Turkman alifbosi va talaffuz", "tojik": "Tojik (kirill) alifbosi va talaffuz", "qozoq": "Qozoq alifbosi va talaffuz",
+           "koreys": "Hangul: koreys alifbosi", "xitoy": "Pinyin va to'rt ohang", "arab": "Arab alifbosi va yozuv qoidalari"}
+TIL_REJA = {}
+for _name, _l in TIL_LANGS.items():
+    TIL_REJA[_name] = {4: [
+        f"1-dars: {_SCRIPT[_l]}", "2-dars: Salomlashish va tanishuv", "3-dars: Sonlar 1-100", "4-dars: Men va oilam (olmoshlar va 'bo'lmoq' fe'li)",
+        "5-dars: Hozirgi zamon fe'llari", "6-dars: Savol berish va inkor", "7-dars: Kun, oy va vaqt", "8-dars: Yo'nalish so'rash va transport",
+        "Lug'at: Oila va qarindoshlar", "Lug'at: Ovqat va ichimliklar", "Lug'at: Sonlar, vaqt va ranglar", "Lug'at: Eng ko'p ishlatiladigan 30 ta fe'l",
+        "So'zlashgich: Salomlashish va tanishuv", "So'zlashgich: Do'konda va narx so'rash", "So'zlashgich: Restoran va kafe",
+        "So'zlashgich: Sayohat va mehmonxona", "So'zlashgich: Shifokor va yordam so'rash"]}
