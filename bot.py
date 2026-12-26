@@ -1536,6 +1536,10 @@ async def make_wordset(subject, level, title):
                           "ex": str(it.get("ex", "")).strip()[:160], "et": str(it.get("et", "")).strip()[:160]})
     if len(items) < 8 or len({i["w"].lower() for i in items}) < len(items) - 1:
         raise ValueError("To'plam to'liq chiqmadi")
+    return wordset_build(topic, kind, items, j.get("tip"))
+
+
+def wordset_build(topic, kind, items, tip):
     head = "🗣 So'zlar" if kind == "Lug'at" else "💬 Iboralar"
     lines = [f"{head}: <b>{escape(topic)}</b>\n"]
     for k, it in enumerate(items, 1):
@@ -1543,11 +1547,9 @@ async def make_wordset(subject, level, title):
         lines.append(f"{k}. <b>{escape(it['w'])}</b>{ts} — {escape(it['tr'])}")
         if it["ex"]:
             lines.append(f"    ▫️ {escape(it['ex'])}" + (f" — <i>{escape(it['et'])}</i>" if it["et"] else ""))
-    if j.get("tip"):
-        lines.append(f"\n💡 {escape(str(j['tip']).strip()[:300])}")
-    body = "\n".join(lines)
-    qs = wordset_questions(items, kind == "Lug'at")
-    return body, qs, []
+    if tip:
+        lines.append(f"\n💡 {escape(str(tip).strip()[:300])}")
+    return "\n".join(lines), wordset_questions(items, kind == "Lug'at"), []
 
 
 def wordset_questions(items, with_cloze):
@@ -1645,6 +1647,40 @@ def save_lesson(sid, level, title, matn, qs, tasks):
         for q, a, sol in tasks:
             db.execute("INSERT INTO tasks(lesson_id,q,a,sol) VALUES(?,?,?,?)", (lid, q, a, sol))
     return lid
+
+
+def seed_ready():
+    """tayyor/ papkasidagi tayyor darslarni bazaga qo'shadi (bor bo'lsa o'tkazib yuboradi)."""
+    import importlib, pkgutil
+    pk = BASE / "tayyor"
+    if not pk.exists():
+        return 0
+    added = 0
+    for mi in pkgutil.iter_modules([str(pk)]):
+        try:
+            mod = importlib.import_module("tayyor." + mi.name)
+        except Exception as e:
+            logging.warning("tayyor.%s: %s", mi.name, e)
+            continue
+        sub = one("SELECT id FROM subjects WHERE name=?", mod.FAN)
+        if not sub:
+            continue
+        for L in mod.LESSONS:
+            title = L["t"][:60]
+            if one("SELECT 1 FROM lessons WHERE subject_id=? AND level=? AND title=?", sub["id"], mod.LEVEL, title):
+                continue
+            if "w" in L:
+                kind = "Lug'at" if title.startswith("Lug'at") else "So'zlashgich"
+                items = [{"w": w, "tr": tr, "ts": ts, "ex": ex, "et": et} for (w, tr, ts, ex, et) in L["w"]]
+                topic = title.split(":", 1)[1].strip()
+                body, qs, tasks = wordset_build(topic, kind, items, L.get("tip"))
+            else:
+                body = L["b"]
+                qs = [[q, [ok] + list(bad), note] for (q, ok, bad, note) in L["q"]]
+                tasks = [tuple(x) for x in L.get("v", [])]
+            save_lesson(sub["id"], mod.LEVEL, title, body, qs, tasks)
+            added += 1
+    return added
 
 
 @admin.callback_query(F.data == "adm:auto")
@@ -1955,6 +1991,12 @@ async def main():
     if not TOKEN or ":" not in TOKEN:
         raise SystemExit("sozlama.txt faylida BOT_TOKEN to'ldirilmagan.")
     init_db()
+    try:
+        n = seed_ready()
+        if n:
+            logging.info("Tayyor darslar qo'shildi: %s", n)
+    except Exception:
+        logging.exception("seed_ready")
     bot = Bot(TOKEN, default=DefaultBotProperties(parse_mode="HTML"))
     task = asyncio.create_task(daily_loop(bot))
     try:
