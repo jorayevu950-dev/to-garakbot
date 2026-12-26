@@ -28,16 +28,18 @@ Endi `/admin` buyrug'i faqat sizda ishlaydi.
 ## Railway'da ishga tushirish
 
 1. New Project - GitHub Repository - shu repo.
-2. Variables: `BOT_TOKEN`, `ADMIN_ID`, `DB_PATH=/data/togarak.db`.
-3. Servisga Volume ulang, Mount path: `/data`. Usiz har yangilanishda ballar o'chadi.
-4. Bot bir vaqtda faqat bitta joyda ishlasin: Railway'da yoki kompyuterda.
+2. Variables (BOT_TOKEN va kalitlarni hech kimga yubormang):
+   - `BOT_TOKEN`, `ADMIN_ID`
+   - `DB_PATH=/data/togarak.db`
+   - `ANTHROPIC_API_KEY` (avtomatik dars tuzish uchun), `AI_MODEL` (ixtiyoriy, standart claude-haiku-4-5)
+   - `KARTA` (karta raqami), `KARTA_EGASI` (ism-familiya)
+   - `DARS_NARX=1000` (yangi dars narxi), `BEPUL_DARS=2` (bepul darslar soni)
+3. Servisga Volume ulang, Mount path: `/data`. Usiz har yangilanishda ma'lumotlar o'chadi.
+4. Bot bir vaqtda faqat bitta joyda ishlasin.
 
-## Yangilash
+## To'lov
+Foydalanuvchi «Balans» orqali summa tanlaydi, kartaga o'tkazadi va chek rasmini yuboradi.
+Chek sizga keladi: ✅ Tasdiqlash bosilsa balansga tushadi. Qo'lda berish: `/bal USER_ID SUMMA`.
 
-Yangi fayllarni GitHub'ga eskilarining ustiga yuklang. Railway o'zi yangilaydi.
-Foydalanuvchilar va ballar saqlanadi, yangi darslar bir marta qo'shiladi.
-
-## AI ustoz (ixtiyoriy, pullik)
-
-`ANTHROPIC_API_KEY` o'zgaruvchisini qo'shsangiz, menyuda "AI ustoz" tugmasi chiqadi.
-Limitlar: `AI_KUNLIK_LIMIT` (bir kishiga, 10), `AI_UMUMIY_LIMIT` (hammaga, 200).
+## Avto dars
+/admin - 🤖 Avto dars: fan, daraja, keyin mavzularni (har biri yangi qatorda) yozing.
