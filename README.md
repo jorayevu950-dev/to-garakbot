@@ -45,11 +45,19 @@ Chek sizga keladi: ✅ Tasdiqlash bosilsa balansga tushadi. Qo'lda berish: `/bal
 ## Avto dars
 /admin - 🤖 Avto dars: fan, daraja, keyin mavzularni (har biri yangi qatorda) yozing.
 
-## Qo'shimcha
-- Do'st taklif qilish: profilda «👥 Do'st taklif qilish». Bonus: `TAKLIF_BONUS=1000` (taklif qilingan do'st birinchi testni tugatgach ikkalasiga).
-- Promo-kod (admin): `/promo KOD SUMMA SONI`, masalan `/promo YANGIYIL 3000 50`. Foydalanuvchi: Balans - 🎁 Promo-kod.
-- Sinf: profilda «🏫 Sinfim». O'qituvchi sinf ochadi, o'quvchilar havola orqali qo'shiladi, sinf ichida hafta reytingi.
+## Narxlar (hammasi pullik)
+- Dars: `NARX_BOSHLANGICH=5000`, `NARX_ORTA=7000`, `NARX_ABITURIYENT=10000` (dars narxiga test va vazifalar kiradi)
+- «Tushunmadim»: `TUSHUN_NARX=5000`; mavzu buyurtma: `MAVZU_NARX=10000`
+- Ustoz: `USTOZ_PAKET_SAVOL=10` ta savol = `USTOZ_PAKET_NARX=5000` so'm
+- Admin hamma narsani bepul ko'radi.
 
-## Ustoz va o'quv reja
-- 🧑‍🏫 Ustoz: o'quvchi savol yozadi yoki masala rasmini yuboradi. Kuniga `USTOZ_BEPUL=3` ta bepul, keyin `USTOZ_NARX=300` so'm.
-- /admin - 📚 Reja bo'yicha darslar: fan va darajani tanlang, reja (`mavzular.py`) bo'yicha yo'q darslar tuziladi. Mavzular ro'yxatini `mavzular.py` da o'zgartirish mumkin.
+## Darajalar
+Boshlang'ich (1-4), O'rta maxsus (5-11), Abituriyent. O'quvchi sinfini tanlaydi va profilda o'zgartiradi.
+Abituriyent darslari chuqur, 10 ta qiyin test va 5 ta vazifa (javobni bot tekshiradi).
+
+## Reja bo'yicha darslar
+/admin - 📚 Reja bo'yicha darslar: fan va darajani tanlang, `mavzular.py` dagi yo'q darslar tuziladi.
+
+## Video darslar
+/admin - 🎬 Video qo'shish: darsni tanlang, video fayl yuboring yoki havola yozing. Videosi yo'q abituriyent darsida
+«Video darslarni qidirish» tugmasi (YouTube qidiruvi) chiqadi.
