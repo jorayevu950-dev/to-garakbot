@@ -556,20 +556,21 @@ async def answer(c: CallbackQuery, state: FSMContext):
     d["pos"] += 1
     d["score"] += right
     await state.set_data(d)
-    qs_save(uid, d)
-    qid = d["ids"][int(pos)]
-    if right:
-        run("DELETE FROM wrong WHERE user_id=? AND question_id=?", c.from_user.id, qid)
-    else:
-        run("INSERT OR IGNORE INTO wrong VALUES(?,?,?)", c.from_user.id, qid, int(time.time()))
-    if right:
-        # Bitta savol uchun ball haftasiga bir marta beriladi.
-        got = run("INSERT OR IGNORE INTO points VALUES(?,?,?,?,?)",
-                  c.from_user.id, qid, POINTS, int(time.time()), week_start()).rowcount
-        d["earned"] += POINTS * got
-        await state.set_data(d)
-        qs_save(uid, d)
     await c.answer("To'g'ri! ✅" if right else "Xato ❌")
+    qid = d["ids"][int(pos)]
+    try:
+        if right:
+            run("DELETE FROM wrong WHERE user_id=? AND question_id=?", c.from_user.id, qid)
+            # Bitta savol uchun ball haftasiga bir marta beriladi.
+            got = run("INSERT OR IGNORE INTO points VALUES(?,?,?,?,?)",
+                      c.from_user.id, qid, POINTS, int(time.time()), week_start()).rowcount
+            d["earned"] += POINTS * got
+            await state.set_data(d)
+        else:
+            run("INSERT OR IGNORE INTO wrong VALUES(?,?,?)", c.from_user.id, qid, int(time.time()))
+        qs_save(uid, d)
+    except Exception:
+        logging.exception("Test natijasini saqlashda xato")
     q = one("SELECT * FROM questions WHERE id=?", qid)
     if q:
         correct = json.loads(q["options"])[0]
@@ -2003,9 +2004,36 @@ async def daily_loop(bot: Bot):
         await asyncio.sleep(30)
 
 
+_last_err = {"t": 0}
+
+
+async def on_error(event):
+    """Kutilmagan xato: logga yoziladi, foydalanuvchiga bildiriladi, adminga qisqa sabab yuboriladi."""
+    exc = event.exception
+    logging.error("Handler xatosi", exc_info=exc)
+    upd = event.update
+    try:
+        if upd.callback_query:
+            await upd.callback_query.answer("Xatolik yuz berdi. Qaytadan urinib ko'ring.", show_alert=True)
+        elif upd.message:
+            await upd.message.answer("Xatolik yuz berdi. Qaytadan urinib ko'ring.")
+    except Exception:
+        pass
+    if ADMIN_ID and time.time() - _last_err["t"] > 20:
+        _last_err["t"] = time.time()
+        try:
+            import traceback
+            tb = "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))[-1500:]
+            await upd.bot.send_message(ADMIN_ID, "⚠️ Xato (adminga):\n<pre>" + escape(tb) + "</pre>", parse_mode="HTML") if getattr(upd, "bot", None) else None
+        except Exception:
+            pass
+    return True
+
+
 def make_dispatcher():
     dp = Dispatcher()
     dp.include_routers(router, admin, fallback)
+    dp.errors.register(on_error)
     return dp
 
 
